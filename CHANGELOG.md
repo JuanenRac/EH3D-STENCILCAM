@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.8] - The shapes of one pad are one opening and a check that cannot verify says so (not tried on a machine)
+
 - **A part that could not be checked is not a pass (fix, changes exit codes):** `check` wrote notes about shapes that cannot become openings and still ended with 0. It now says that the result is inconclusive and ends with 2: parts of the layer or of the drawing that become no opening, errors of the reader, a layer that may be cut short or be in other units, and a layer with no opening at all. `check --json` carries `not_checked` with the number of such things. New setting `inconclusive_exit_zero` (no) of `stencil.cfg` gives the exit code 0 back.
 - **1 more test** of the Rust code, for the above, on synthetic layers.
 
