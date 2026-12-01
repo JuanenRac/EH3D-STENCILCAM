@@ -26,6 +26,8 @@ gui = ["dep:eframe", "dep:png"]
 eh3d-parser-gerber = { version = ">=0.0.2", path = "../EH3D-CORE-LIBS/crates/eh3d-parser-gerber" }
 eh3d-parser-gcode = { version = ">=0.0.7", path = "../EH3D-CORE-LIBS/crates/eh3d-parser-gcode" }
 eh3d-gerberviewer ={ version = ">=0.1.3", path = "../EH3D-GERBERVIEWER" }
+# the union and difference of regions, to join the shapes of one pad
+eh3d-geometry = { version = ">=0.0.3", path = "../EH3D-CORE-LIBS/crates/eh3d-geometry" }
 eh3d-serverclient = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/serverclient" }
 # the `.eh3d` project of the suite, one file with a branch for each program: this program writes only `stencilcam/`
 eh3d-project = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/project" }

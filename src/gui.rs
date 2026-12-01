@@ -498,6 +498,7 @@ impl App {
             let size = Vec2::new(px(o.w).max(1.0), px(o.h).max(1.0));
             let round = match o.form {
                 Form::Rectangle => 0.0,
+                Form::Rounded { .. } => px(o.form.pad_radius_mm()),
                 Form::Round | Form::Obround => size.x.min(size.y) / 2.0,
             };
             painter.rect_filled(Rect::from_center_size(at(o.x, o.y), size), round, PAD);

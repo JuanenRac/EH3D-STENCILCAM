@@ -1,6 +1,7 @@
 //! The openings of the stencil: one for every pad that the paste layer flashes.
 
 use crate::profile::Profile;
+use crate::unite::{rounded_radius, unite, Pad};
 use eh3d_gerberviewer::compose::{self, Compose};
 use eh3d_gerberviewer::scene::{self, Shape};
 use eh3d_parser_gerber::GerberFile;
@@ -10,6 +11,27 @@ pub enum Form {
     Rectangle,
     Round,
     Obround,
+    /// A rectangle whose pad has round corners of its own; the radius is in millionths of a millimetre (see [`Form::rounded`]).
+    Rounded {
+        radius_nm: u64,
+    },
+}
+
+impl Form {
+    /// The form of a rectangle with corners of `radius_mm` of its own.
+    pub fn rounded(radius_mm: f64) -> Form {
+        Form::Rounded {
+            radius_nm: (radius_mm.max(0.0) * 1e6).round() as u64,
+        }
+    }
+
+    /// The radius of the corners the pad has of its own, in mm; 0 for every other form.
+    pub fn pad_radius_mm(self) -> f64 {
+        match self {
+            Form::Rounded { radius_nm } => radius_nm as f64 / 1e6,
+            _ => 0.0,
+        }
+    }
 }
 
 /// An opening centred at `(x, y)`, `w` wide and `h` high, in millimetres.
@@ -40,6 +62,9 @@ pub struct ShapeRules {
     /// A region (a pad drawn as an outline, such as a macro pad with rounded corners) that fills its enclosing rectangle by at least 100 minus this percent is opened as that
     /// rectangle. 0 opens only a region that is exactly a rectangle.
     pub region_fit_percent: f64,
+    /// Whether the shapes of one flash of a macro aperture are joined into one opening before the openings are made (yes by default). Without it every shape is an opening of
+    /// its own, and each is reduced by itself.
+    pub unite_flash_shapes: bool,
     /// How the layer is turned into shapes before the openings are made: step and repeat, clear polarity, block apertures and apertures that are not one solid shape.
     pub compose: Compose,
 }
@@ -51,6 +76,7 @@ impl Default for ShapeRules {
     fn default() -> Self {
         ShapeRules {
             region_fit_percent: 0.0,
+            unite_flash_shapes: true,
             compose: Compose::default(),
         }
     }
@@ -144,8 +170,13 @@ fn touches_itself(v: &[(f64, f64)]) -> bool {
     })
 }
 
-/// A region as an opening: the rectangle it is, or (when the rules allow it) the enclosing rectangle of a region that nearly fills it; the second value says that it was approximated.
-fn region_opening(pts: &[(f64, f64)], rules: &ShapeRules) -> Result<(Opening, bool), String> {
+/// A region as an opening: the rectangle it is, the rounded rectangle of a joined pad (`pads`), or (when the rules allow it) the enclosing rectangle of a region that nearly fills it;
+/// the second value says that it was approximated.
+fn region_opening(
+    pts: &[(f64, f64)],
+    rules: &ShapeRules,
+    pads: &[Pad],
+) -> Result<(Opening, bool), String> {
     if pts.iter().any(|p| !(p.0.is_finite() && p.1.is_finite())) {
         return Err("a region with a corner that is not a number".into());
     }
@@ -202,6 +233,16 @@ fn region_opening(pts: &[(f64, f64)], rules: &ShapeRules) -> Result<(Opening, bo
     if v.len() == 4 && axis_aligned && fill >= 100.0 - 1e-6 {
         return Ok((rect, false));
     }
+    if let Some(r) = rounded_radius(&v, pads) {
+        let form = if r < bw.min(bh) / 2.0 - 0.001 {
+            Form::rounded(r)
+        } else if (bw - bh).abs() <= 0.001 {
+            Form::Round
+        } else {
+            Form::Obround
+        };
+        return Ok((Opening { form, ..rect }, false));
+    }
     if rules.region_fit_percent > 0.0 && fill >= 100.0 - rules.region_fit_percent {
         return Ok((rect, true));
     }
@@ -216,10 +257,21 @@ fn region_opening(pts: &[(f64, f64)], rules: &ShapeRules) -> Result<(Opening, bo
 
 /// The same as [`from_gerber_with`] with the rules for the shapes that are not flashed pads: a track along an axis is an obround opening (a round one when it is a point), a region that
 /// is a rectangle is a rectangular one, and a region that nearly fills its enclosing rectangle may be one when `rules` say so. Every other track or region is a note with its reason.
+/// With `unite_flash_shapes` the shapes of one flash of a macro are joined first, so that a pad drawn by several of them is one opening.
 pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &ShapeRules) -> Shaped {
     let options = scene::SceneOptions { arc_tolerance_mm };
-    let scene = compose::gerber_scene(file, &options, &rules.compose);
+    let united = if rules.unite_flash_shapes {
+        unite(file, crate::layer::language())
+    } else {
+        Default::default()
+    };
+    let scene = compose::gerber_scene(
+        united.file.as_ref().unwrap_or(file),
+        &options,
+        &rules.compose,
+    );
     let (mut out, mut notes) = (Vec::new(), scene.notes.clone());
+    notes.extend(united.notes.iter().take(MAX_REASONS).cloned());
     // the plain drawing passes over the parameters of the whole image without a word: every opening would be in another place
     if !rules.compose.enabled && !file.image.is_identity() {
         notes.push(image_note(crate::layer::language()).to_string());
@@ -252,7 +304,7 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
                 Ok(o) => out.push(o),
                 Err(why) => reasons.push(why),
             },
-            Shape::Region { ref pts } => match region_opening(pts, rules) {
+            Shape::Region { ref pts } => match region_opening(pts, rules, &united.pads) {
                 Ok((o, approx)) => {
                     approximated += usize::from(approx);
                     out.push(o);
@@ -260,6 +312,12 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
                 Err(why) => reasons.push(why),
             },
         }
+    }
+    if united.notes.len() > MAX_REASONS {
+        notes.push(format!(
+            "{} more pads of the paste layer cannot be joined",
+            united.notes.len() - MAX_REASONS
+        ));
     }
     let total = reasons.len();
     notes.extend(reasons.into_iter().take(MAX_REASONS));
@@ -285,6 +343,14 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
     }
 }
 
+/// The form after the sides are scaled by `scale` and then moved inwards by `inset_mm`: round corners of the pad follow them.
+fn inset(form: Form, scale: f64, inset_mm: f64) -> Form {
+    match form {
+        Form::Rounded { .. } => Form::rounded(form.pad_radius_mm() * scale - inset_mm),
+        other => other,
+    }
+}
+
 /// The opening that the paste will see: the pad made smaller by `shrink_percent` of each side and then by `reduction_mm` on each side.
 pub fn shrunk(o: &Opening, p: &Profile) -> Result<Opening, String> {
     p.validate()?;
@@ -296,7 +362,8 @@ pub fn shrunk(o: &Opening, p: &Profile) -> Result<Opening, String> {
     if w <= 0.0 || h <= 0.0 {
         return Err(format!("the opening of {:.3} x {:.3} mm at ({:.3}, {:.3}) is gone after the reduction of {} mm on each side", o.w, o.h, o.x, o.y, p.reduction_mm));
     }
-    Ok(Opening { w, h, ..*o })
+    let form = inset(o.form, f, p.reduction_mm);
+    Ok(Opening { w, h, form, ..*o })
 }
 
 /// The line the laser has to follow: the shrunk opening reduced by the kerf (the beam removes half a kerf on each side of the line, so the hole comes out the size that was asked).
@@ -306,7 +373,8 @@ pub fn adjusted(o: &Opening, p: &Profile) -> Result<Opening, String> {
     if w <= 0.0 || h <= 0.0 {
         return Err(format!("the opening of {:.3} x {:.3} mm at ({:.3}, {:.3}) is gone after the shrink and the kerf", o.w, o.h, o.x, o.y));
     }
-    Ok(Opening { w, h, ..s })
+    let form = inset(s.form, 1.0, p.kerf_mm / 2.0);
+    Ok(Opening { w, h, form, ..s })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -357,14 +425,24 @@ impl Limits {
 pub fn max_thickness_mm(o: &Opening, limits: &Limits) -> f64 {
     let by_aspect = o.w.min(o.h) / limits.min_aspect;
     // area ratio = opening area / (perimeter x thickness)
-    let (area, perimeter) = match o.form {
-        Form::Round => (
-            std::f64::consts::PI * (o.w / 2.0) * (o.w / 2.0),
-            std::f64::consts::PI * o.w,
-        ),
-        _ => (o.w * o.h, 2.0 * (o.w + o.h)),
-    };
+    let (area, perimeter) = area_and_perimeter(o);
     by_aspect.min(area / (perimeter * limits.min_area))
+}
+
+/// The area of an opening and the length of its edge. An obround one is taken as the rectangle that holds it.
+fn area_and_perimeter(o: &Opening) -> (f64, f64) {
+    use std::f64::consts::PI;
+    match o.form {
+        Form::Round => (PI * (o.w / 2.0) * (o.w / 2.0), PI * o.w),
+        Form::Rounded { .. } => {
+            let r = o.form.pad_radius_mm().min(o.w.min(o.h) / 2.0);
+            (
+                o.w * o.h - (4.0 - PI) * r * r,
+                2.0 * (o.w + o.h) - (8.0 - 2.0 * PI) * r,
+            )
+        }
+        Form::Rectangle | Form::Obround => (o.w * o.h, 2.0 * (o.w + o.h)),
+    }
 }
 
 /// The two ratios of an opening for a sheet of `thickness_mm`, computed on the size that the paste will see (the opening as it is cut).
@@ -374,19 +452,10 @@ pub fn ratios(o: &Opening, thickness_mm: f64) -> Result<Ratios, String> {
             "thickness_mm is {thickness_mm}: it must be more than 0"
         ));
     }
-    let (opening_area, wall_area) = match o.form {
-        Form::Round => {
-            let r = o.w / 2.0;
-            (
-                std::f64::consts::PI * r * r,
-                2.0 * std::f64::consts::PI * r * thickness_mm,
-            )
-        }
-        _ => (o.w * o.h, 2.0 * (o.w + o.h) * thickness_mm),
-    };
+    let (opening_area, perimeter) = area_and_perimeter(o);
     Ok(Ratios {
         aspect: o.w.min(o.h) / thickness_mm,
-        area: opening_area / wall_area,
+        area: opening_area / (perimeter * thickness_mm),
     })
 }
 
@@ -544,14 +613,11 @@ pub fn narrow_webs(openings: &[Opening], min_web_mm: f64) -> Vec<NarrowWeb> {
 
 /// The paste an opening holds when the sheet is `thickness_mm` thick, in cubic millimetres (the area of the opening as it is cut, times the thickness).
 pub fn paste_volume_mm3(o: &Opening, thickness_mm: f64) -> f64 {
-    let area = match o.form {
-        Form::Round => std::f64::consts::PI * (o.w / 2.0) * (o.w / 2.0),
-        _ => o.w * o.h,
-    };
-    area * thickness_mm
+    area_and_perimeter(o).0 * thickness_mm
 }
 
-/// What a stencil needs in a sentence of numbers: how many openings of each form, and the paste (in microlitres, 1 mm3 = 1 uL) all of them hold.
+/// What a stencil needs in a sentence of numbers: how many openings of each form (a rectangle with round corners counts as a rectangle), and the paste (in microlitres,
+/// 1 mm3 = 1 uL) all of them hold.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Summary {
     pub round: usize,
@@ -564,7 +630,10 @@ pub fn summary(openings: &[Opening], thickness_mm: f64) -> Summary {
     let count = |f: Form| openings.iter().filter(|o| o.form == f).count();
     Summary {
         round: count(Form::Round),
-        rectangle: count(Form::Rectangle),
+        rectangle: openings
+            .iter()
+            .filter(|o| matches!(o.form, Form::Rectangle | Form::Rounded { .. }))
+            .count(),
         obround: count(Form::Obround),
         paste_ul: openings
             .iter()

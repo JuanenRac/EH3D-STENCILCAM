@@ -14,18 +14,33 @@ fn pair(out: &mut String, code: u32, value: &str) {
     out.push_str(&format!("{code:>3}\n{value}\n"));
 }
 
-/// The drawing of the openings and how many obround ones were left out. An obround opening is an error unless `leave_out_obround` is set; no opening to draw is an error.
+/// Whether a drawing of circles and sharp rectangles can hold an opening of this form.
+fn drawable(form: Form) -> bool {
+    matches!(form, Form::Round | Form::Rectangle)
+}
+
+/// What the openings that a drawing cannot hold are called in a message.
+pub fn undrawable_name(openings: &[Opening]) -> &'static str {
+    if openings
+        .iter()
+        .any(|o| matches!(o.form, Form::Rounded { .. }))
+    {
+        "obround or round-cornered"
+    } else {
+        "obround"
+    }
+}
+
+/// The drawing of the openings and how many obround or round-cornered ones were left out. Such an opening is an error unless `leave_out_obround` is set; no opening to draw is an error.
 pub fn to_dxf(openings: &[Opening], leave_out_obround: bool) -> Result<(String, usize), String> {
-    let obround = openings.iter().filter(|o| o.form == Form::Obround).count();
-    if obround > 0 && !leave_out_obround {
+    let left_out = openings.iter().filter(|o| !drawable(o.form)).count();
+    if left_out > 0 && !leave_out_obround {
         return Err(format!(
-            "{obround} obround opening(s) cannot be drawn: a drawing holds circles and rectangles only"
+            "{left_out} {} opening(s) cannot be drawn: a drawing holds circles and rectangles only",
+            undrawable_name(openings)
         ));
     }
-    let drawn: Vec<&Opening> = openings
-        .iter()
-        .filter(|o| o.form != Form::Obround)
-        .collect();
+    let drawn: Vec<&Opening> = openings.iter().filter(|o| drawable(o.form)).collect();
     if drawn.is_empty() {
         return Err(String::from("there is no opening to draw"));
     }
@@ -81,7 +96,7 @@ pub fn to_dxf(openings: &[Opening], leave_out_obround: bool) -> Result<(String, 
     }
     pair(&mut s, 0, "ENDSEC");
     pair(&mut s, 0, "EOF");
-    Ok((s, obround))
+    Ok((s, left_out))
 }
 
 /// Writes `text` to a file that does not exist yet. A file that exists is never touched: the error starts with the code `file_exists`. When the write fails the file is removed and the

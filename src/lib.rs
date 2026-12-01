@@ -20,5 +20,6 @@ pub mod profile;
 pub mod server;
 pub mod shot;
 pub mod sim;
+mod unite;
 pub mod viewport;
 pub mod window;

@@ -17,7 +17,7 @@
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 355 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 369 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | 版本 | `0.1.7` |
 | 成熟度 | 可用 |
-| 测试 | 355 |
+| 测试 | 369 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -46,7 +46,7 @@
 |---|---|---|
 | 核心 | 🟡 | 把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-stencilcam` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 355 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
+| 测试 | 🟡 | 369 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入锡膏层、选择材料、编辑参数、查看焊盘和切割路径（锡膏无法脱出的开口为红色）、缩放和平移、导出；其逻辑已测试，但尚未构建，也尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -59,6 +59,7 @@
 * **路径**（`src/output.rs`、`src/profile.rs`）：倒圆的矩形、圆和长圆按最近优先的顺序组成闭合路径；激光用恒定功率的 G 代码，移动时关闭激光，或每毫米 40 单位的 HP-GL；Mylar、Kapton 和钢的配置（厚度、缩小、圆角半径和切缝）仅作为起点。
 * **不会写出不完整的钢网：** 当图层中有无法变成开口的焊盘、走线或区域（多边形、不是矩形的区域、斜向走线）时，除非给出 `--force`，否则 `convert` 拒绝写出文件。
 * **图层从字节读取：** `--max-bytes N` 会拒绝超过上限（默认 256 MiB）的文件；非 UTF-8 的文本按 Latin-1 读取并给出警告。读取器的警告和错误连同稳定的代码一起输出，`--hide CODE[,CODE]` 可省略这些代码的提示；读取器的错误算作图层丢失了一部分，因此除非给出 `--force`，否则 `convert` 拒绝写出。开口来自按 EH3D-GERBERVIEWER 合成后的图层：步进重复的每个副本、扣除后的清除极性、每次闪绘处的块光圈，以及带孔和棱角的光圈。仍带有孔的焊盘，或既非矩形、圆形也非长圆形的形状，不会成为开口；无法合成的内容会记为说明，因此除非给出 `--force`，`convert` 拒绝写出。 `--arc-tolerance MM` 设定圆弧的跟随精度，文件过大时的拒绝信息使用系统语言显示。含有两种不同单位、第二个不同的格式，或同一程序段内重复字的图层（`units-conflict`、`format-redefined`、`word-repeated`）同样会被拒绝，窗口也会显示这些行。
+* **一个焊盘，一个开口：** 由宏的一次闪光用多个图形画出的焊盘（例如用一个多边形、四个圆和四条线写成的圆角矩形），在应用缩小比例、单边内缩和割缝补偿之前先合并为一个开口，焊盘的圆角随之变化。同一次闪光中互不接触的图形仍是各自独立的开口，两次闪光绝不合并；合并后留有孔洞、不是边与坐标轴平行的矩形、圆角矩形、长圆形或圆形，或无法安全完成的合并，会给出提示且不开口。在 `stencil.cfg` 中设置 `unite_flash_shapes = no` 则每个图形各开一个口并单独缩小。仅在合成的图层上试过。
 
 ## 🧩 在 EH3D 中的角色
 
@@ -97,7 +98,7 @@ EH3D-STENCILCAM 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **可以用图纸作为输入，并在 `stencil.cfg` 中设置速度、激光功率刻度和遍数：** 以 `.dxf` 结尾的文件按图纸读取（圆成为圆形开口，边沿坐标轴的闭合矩形成为矩形开口；会读取图纸的单位，其他图元只作提示，因此除非给出 `--force`，`convert` 拒绝写出）；`--feed`、`--smax` 和 `--passes`（文件中为 `feed_mm_min`、`smax` 和 `passes`；默认 600 mm/min、1000 和一遍）设置切割速度、激光功率刻度上限和每条轮廓切割的遍数。仅在计算机上测试：尚未在激光器上切割过任何东西。
 * **`check` 中的窄桥、重复开口与锡膏量：** `--min-web MM`（或 `stencil.cfg` 中的 `min_web_mm`，0 至 5 mm，默认 0.1，0 表示不警告）会在 `check` 和 `convert` 中警告桥（两个开口之间保留的片材）更窄、或相互接触或重叠的两个开口，并且绝不会中止 `convert`；形状、尺寸和位置相同的两个开口是同一个孔，因此第二个会连同一条注释被略去，而不是被切割两次；`check` 会输出每种形状的开口数量以及它们容纳的锡膏量（微升），`check --json` 则将这些内容和其余结果作为单个 JSON 对象输出，供其他程序使用。仅在计算机上测试过。
 * **工具库的板材：** `--sheet-file SHEETS.csv --sheet NAME`（或 `stencil.cfg` 中的 `sheet_file` 和 `sheet_name`）从工具库导出的板材表（`export-sheets-csv`）中取一块板材：其厚度、每个开口每边的缩小量、切缝宽度（切缝为 0 时取 `--crib` 中激光的光束宽度）和比值限制会取代材料的对应值。列按名称查找，文件按大小（1 MiB）和行数限制读取，每个错误都指出其行号，命令行优先于板材，板材优先于设置文件。没有任何数值是本程序的默认值：限制为 0 表示不设限。窗口会显示所选板材。
-* **以图纸作为输出：** `convert 图层 输出.dxf` 按模板实际的样子，把开口写成以毫米为单位的圆和矩形，本程序可以把它们读回；长圆形开口会被拒绝（`--force` 可将其略去），已存在的文件绝不会被替换，除非给出 `--overwrite`（默认的 `--create` 会拒绝）。
+* **以图纸作为输出：** `convert 图层 输出.dxf` 按模板实际的样子，把开口写成以毫米为单位的圆和矩形，本程序可以把它们读回；长圆形开口会被拒绝（`--force` 可将其略去），已存在的文件绝不会被替换，除非给出 `--overwrite`（默认的 `--create` 会拒绝）。圆角焊盘同样无法绘制，按长圆形处理。
 * **窗口读取 `stencil.cfg`、提示过窄的连桥并可输出图纸：** 它像 `--config` 一样读取设置文件（*设置文件...* 按钮、拖入的 `.cfg` 或 `gui --config 文件`），范围和拒绝条件相同，并使用其中指定的片材和预计时间；它列出连桥窄于 `min_web_mm` 的开口对；以 `.dxf` 结尾的名称会得到与 `convert` 相同的图纸，且从不覆盖已有文件。
 
 ## 🔒 安全与防护
@@ -134,6 +135,7 @@ EH3D-STENCILCAM/
 │   ├── profile.rs                               逻辑的一部分
 │   ├── shot.rs                                  窗口的截图模式（--shot）：无需屏幕即可读取和检查其参数
 │   ├── sim.rs                                   模拟激光器与链路：丢行、重发、安全停止和续传
+│   ├── unite.rs                                 把宏的一次闪光中的图形合并为一个焊盘
 │   ├── viewport.rs                              图像的缩放和平移（纯数值）
 │   └── window.rs                                无需屏幕的窗口状态：层、材料、参数、切割、导出和状态
 ├── tests/
@@ -155,7 +157,8 @@ EH3D-STENCILCAM/
 │   ├── crib_kerf.rs                             从工具库 CSV 读取切缝宽度、其限制和损坏表格的测试
 │   ├── sheets.rs                                工具库板材的测试：读取、选项、设置和窗口
 │   ├── dxf_out.rs                               开口图纸的测试：回读，绝不覆盖已有文件
-│   └── project.rs                               项目测试：分支、过期、命令行、窗口和薄片
+│   ├── project.rs                               项目测试：分支、过期、命令行、窗口和薄片
+│   └── unite.rs                                 多图形焊盘合并为一个开口的测试
 ├── examples/
 │   ├── paste.gtp                                试用的示例
 │   └── paste.dxf                                同样的焊盘，以图纸（DXF）形式给出
@@ -183,7 +186,7 @@ EH3D-STENCILCAM/
 
 ## ⚙️ 配置
 
-一个小的设置文件 `stencil.cfg`（`键 = 值`，每行一个，`#` 开始注释）保存值得调整的内容：`lead_in_mm` 和 `lead_out_mm` 是每条轮廓之前的直线引入段和之后的引出段的长度（默认 0.3 mm，范围 0 到 5；0 表示不写），`laser_wait_s` 是激光点亮后的等待（默认 0，最长 60）。`eh3d-stencilcam config` 会打印带有所有默认值的文件（`examples/stencil.cfg` 就是该文件），`--config FILE` 读取文件；`--lead-in MM`、`--lead-out MM` 和 `--laser-wait 秒数` 在命令行给出同样的设置并优先于文件。未知的键、重复的键或超出范围的值会报错并指出其行号。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-stencilcam help`）。固定的限制是代码中的具名常量，并有测试覆盖。`lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm`（对应选项 `--lead-in-round`、`--lead-out-round`、`--lead-in-rect` 和 `--lead-out-rect`）分别给出圆形开口和矩形开口的引入段和引出段；它们在文件中以注释形式给出，未给出时使用通用的 `lead_in_mm` 和 `lead_out_mm`。 `min_web_mm`（对应 `--min-web`）是两个开口之间不会被警告的最窄桥宽（默认 0.1 mm，范围 0 至 5；0 表示不警告）。 `min_aspect` 和 `min_area`（对应 `--min-aspect` 和 `--min-area`）是开口无法释放锡膏的比值下限（默认 1.5 和 0.66）；`region_fit_percent`（对应 `--region-fit`，默认 0，最大 20）会把几乎填满其外接矩形的区域（如切角焊盘）按该矩形开口。`--crib FILE.csv --crib-laser NAME` 从工具库导出的 CSV 中的激光工具取切缝宽度。未通过的检查以代码 2 结束。 `compose_layers`（yes）、`step_repeat_max_commands`（1000000）、`compose_max_items`（1000000）和 `compose_max_cuts`（100000）说明在生成开口之前如何合成图层；当 `compose_layers = no` 或超过上限时，未绘出的内容会记为说明。
+一个小的设置文件 `stencil.cfg`（`键 = 值`，每行一个，`#` 开始注释）保存值得调整的内容：`lead_in_mm` 和 `lead_out_mm` 是每条轮廓之前的直线引入段和之后的引出段的长度（默认 0.3 mm，范围 0 到 5；0 表示不写），`laser_wait_s` 是激光点亮后的等待（默认 0，最长 60）。`eh3d-stencilcam config` 会打印带有所有默认值的文件（`examples/stencil.cfg` 就是该文件），`--config FILE` 读取文件；`--lead-in MM`、`--lead-out MM` 和 `--laser-wait 秒数` 在命令行给出同样的设置并优先于文件。未知的键、重复的键或超出范围的值会报错并指出其行号。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-stencilcam help`）。固定的限制是代码中的具名常量，并有测试覆盖。`lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm`（对应选项 `--lead-in-round`、`--lead-out-round`、`--lead-in-rect` 和 `--lead-out-rect`）分别给出圆形开口和矩形开口的引入段和引出段；它们在文件中以注释形式给出，未给出时使用通用的 `lead_in_mm` 和 `lead_out_mm`。 `min_web_mm`（对应 `--min-web`）是两个开口之间不会被警告的最窄桥宽（默认 0.1 mm，范围 0 至 5；0 表示不警告）。 `min_aspect` 和 `min_area`（对应 `--min-aspect` 和 `--min-area`）是开口无法释放锡膏的比值下限（默认 1.5 和 0.66）；`region_fit_percent`（对应 `--region-fit`，默认 0，最大 20）会把几乎填满其外接矩形的区域（如切角焊盘）按该矩形开口。`--crib FILE.csv --crib-laser NAME` 从工具库导出的 CSV 中的激光工具取切缝宽度。未通过的检查以代码 2 结束。 `compose_layers`（yes）、`step_repeat_max_commands`（1000000）、`compose_max_items`（1000000）和 `compose_max_cuts`（100000）说明在生成开口之前如何合成图层；当 `compose_layers = no` 或超过上限时，未绘出的内容会记为说明。 `unite_flash_shapes`（yes）在缩小之前把宏的一次闪光中的图形合并为一个开口。
 
 **服务器模式。** `convert --to-server` 会把刚写出的 G 代码（或 HP-GL 绘图）连同切割所用的数值作为工件保存到 EH3D 服务器，`check --json --to-server` 则保存检查结果，供套件中的其他程序在那里找到。 连接使用套件统一的客户端（EH3D-COMMON 的 `eh3d-serverclient`），其键写在设置文件中：`server_address`（`host:port`，为空表示关闭）、`server_token`（只写，从不显示）、`server_machine`、`server_timeout_s`（1 到 120，默认 15）、`server_retries`（0 到 5，默认 2）、`server_mdns`（默认 `off`）和 `server_max_answer_mib`（1 到 256，默认 8）。服务器的拒绝会按其代码以系统语言说明。`eh3d-stencilcam server status --config FILE` 显示设置（令牌显示为 `***`）和服务器的回答。没有地址就不会发送任何内容，本地工作也从不依赖服务器。
 
@@ -203,7 +206,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ## 🧪 测试
 
-测试套件有 355 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 369 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -228,7 +231,10 @@ EH3D-STENCILCAM/
 │   ├── browse.rs                                打开文件窗口的文件列表
 │   ├── cli_args.rs                              命令行参数：每个小工具中的同一个文件
 │   ├── config.rs                                设置文件：切割的引入段和引出段以及激光等待
+│   ├── crib.rs                                  从工具库的 CSV 表读取激光切缝宽度和板材
 │   ├── dxf_in.rs                                读取图纸（DXF）：圆和矩形成为开口，其余只作提示
+│   ├── dxf_out.rs                               把开口写成由圆和矩形组成的图纸（DXF）
+│   ├── eh3dfile.rs                              .eh3d 项目：读入作业的锡膏层，钢网存入自己的分支
 │   ├── gui.rs                                   窗口（egui，gui 特性）：绘制状态并传递用户的操作
 │   ├── lang.rs                                  窗口的文字（八种语言）
 │   ├── layer.rs                                 从字节读取图层，并按代码显示读取器的提示
@@ -239,6 +245,7 @@ EH3D-STENCILCAM/
 │   ├── profile.rs                               逻辑的一部分
 │   ├── shot.rs                                  窗口的截图模式（--shot）：无需屏幕即可读取和检查其参数
 │   ├── sim.rs                                   模拟激光器与链路：丢行、重发、安全停止和续传
+│   ├── unite.rs                                 把宏的一次闪光中的图形合并为一个焊盘
 │   ├── viewport.rs                              图像的缩放和平移（纯数值）
 │   └── window.rs                                无需屏幕的窗口状态：层、材料、参数、切割、导出和状态
 ├── tests/
@@ -253,7 +260,15 @@ EH3D-STENCILCAM/
 │   ├── strict.rs                                命令行测试：它不认识的选项和词
 │   ├── atomic_write.rs                          经改名的临时文件写入的测试
 │   ├── window_cli.rs                            测试没有 gui 特性的构建仍然只是命令行
-│   └── reqs.rs                                  需求登记表的测试
+│   ├── window_config.rs                         比较窗口与命令的测试：设置、连桥、图纸
+│   ├── reqs.rs                                  需求登记表的测试
+│   ├── shape_open.rs                            宏焊盘、区域和沿轴走线生成开口的测试
+│   ├── ratio_limits.rs                          比值下限、其原因和退出码 2 的测试
+│   ├── crib_kerf.rs                             从工具库 CSV 读取切缝宽度、其限制和损坏表格的测试
+│   ├── sheets.rs                                工具库板材的测试：读取、选项、设置和窗口
+│   ├── dxf_out.rs                               开口图纸的测试：回读，绝不覆盖已有文件
+│   ├── project.rs                               项目测试：分支、过期、命令行、窗口和薄片
+│   └── unite.rs                                 多图形焊盘合并为一个开口的测试
 ├── examples/
 │   ├── paste.gtp                                试用的示例
 │   └── paste.dxf                                同样的焊盘，以图纸（DXF）形式给出

@@ -17,7 +17,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 355 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 369 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.7` |
 | Maturity | Functional |
-| Tests | 355 |
+| Tests | 369 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -46,7 +46,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-stencilcam` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 355 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
+| Tests | 🟡 | 369 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): open or drop a paste layer, choose the material, edit the parameters, see the pads and the cutting paths (the openings that will not release the paste in red), zoom and pan, export; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -59,6 +59,7 @@ Each line is one part of this repository and the light says how far it is today.
 * **The paths** (`src/output.rs`, `src/profile.rs`): rounded rectangles, circles and obrounds as closed paths in the order of a nearest-first walk; G-code for a laser at constant power with the laser off while travelling, or HP-GL at 40 units to the millimetre; profiles for Mylar, Kapton and steel with their thickness, shrink, corner radius and kerf as starting points.
 * **An incomplete stencil is not written:** `convert` refuses to write the file when the layer has pads, tracks or regions that cannot become openings (a polygon, a region that is not a rectangle, a track at an angle) unless `--force` is given.
 * **The layer is read from its bytes:** `--max-bytes N` refuses a file over the limit (256 MiB by default); text that is not UTF-8 is read as Latin-1 with a warning. The warnings and errors of the reader are printed with their stable code and `--hide CODE[,CODE]` leaves out the notices of those codes; an error of the reader counts as a part of the layer that was lost, so `convert` refuses it unless `--force` is given. The openings come from the layer as EH3D-GERBERVIEWER composes it: every copy of a step and repeat, clear polarity taken away, block apertures at each flash and apertures with their holes and corners. A pad that is left with a hole, or with a shape that is not a rectangle, a circle or an obround, is not an opening, and what could not be composed is a note, so `convert` refuses to write unless `--force` is given. `--arc-tolerance MM` sets how closely arcs are followed, and the refusal of a large file is written in the language of the system. A layer with two different units, a second format that differs or a word written twice in a block (`units-conflict`, `format-redefined`, `word-repeated`) is refused in the same way, and the window shows these lines too.
+* **One pad, one opening:** a pad that one flash of a macro draws with several shapes (the rounded rectangle written as a polygon, four circles and four lines, for one) is joined into one opening before the shrink, the reduction and the kerf are taken, and the corners of the pad follow them. Shapes of one flash that do not touch stay separate openings and two flashes are never joined; a join that leaves a hole, that is not a rectangle, a rounded rectangle, an obround or a circle with its sides along the axes, or that cannot be made safely is a note and nothing is opened for it. `unite_flash_shapes = no` in `stencil.cfg` makes an opening of each shape, each reduced by itself. Tried on synthetic layers only.
 
 ## 🧩 Role in EH3D
 
@@ -97,7 +98,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 * **A drawing as input, and the speed, the laser scale and the passes in `stencil.cfg`:** a file ending in `.dxf` is read as a drawing (the circles become round openings and the closed rectangles with their sides along the axes rectangular ones; the unit of the drawing is read and any other entity is a note, so `convert` refuses to write unless `--force` is given); `--feed`, `--smax` and `--passes` (`feed_mm_min`, `smax` and `passes` in the file; 600 mm/min, 1000 and one pass by default) set the speed of the cut, the top of the laser power scale and how many times every contour is cut. Tested on a computer only: nothing has been cut on a laser.
 * **Narrow webs, repeated openings and the paste in `check`:** `--min-web MM` (or `min_web_mm` in `stencil.cfg`, from 0 to 5 mm, 0.1 by default, 0 for no warning) warns, in `check` and in `convert`, of two openings whose web (the sheet that stays between them) is narrower, or that touch or overlap, and never stops `convert`; two openings of the same form, size and place are one hole, so the second is left out with a note instead of being cut twice; `check` prints how many openings there are of each form and the paste they hold (in microlitres) and `check --json` prints that and the rest of the result as one JSON object for other programs. Tested on a computer only.
 * **The sheet from the tool crib:** `--sheet-file SHEETS.csv --sheet NAME` (or `sheet_file` and `sheet_name` in `stencil.cfg`) takes a sheet from the table of sheets that the tool crib exports (`export-sheets-csv`): its thickness, its reduction of every opening on each side, its kerf (a kerf of 0 takes the beam width of the laser of `--crib`) and its ratio limits replace those of the material. The columns are found by their names, the file is read with a size limit (1 MiB) and a row limit, every fault names its row, and the command line wins over the sheet and the sheet over the settings file. No figure is a default of this program: a limit of 0 gives none. The window shows the sheet that was chosen.
-* **A drawing as output:** `convert LAYER OUT.dxf` writes the openings as the stencil has them, circles and rectangles in millimetres, so that the same program reads them back; an obround opening is refused unless `--force` leaves it out, and a file that exists is never replaced unless `--overwrite` is given (`--create`, the default, refuses it).
+* **A drawing as output:** `convert LAYER OUT.dxf` writes the openings as the stencil has them, circles and rectangles in millimetres, so that the same program reads them back; an obround opening is refused unless `--force` leaves it out, and a file that exists is never replaced unless `--overwrite` is given (`--create`, the default, refuses it). A pad with round corners cannot be drawn either and is treated like an obround one.
 * **The window reads `stencil.cfg`, warns of narrow webs and draws:** it reads the settings file as `--config` does (the button *Settings file...*, a `.cfg` file dropped on it or `gui --config FILE`), with the same ranges and refusals, the sheet it names and the estimated time; it shows the pairs of openings whose web is narrower than `min_web_mm`; and a name that ends in `.dxf` gets the drawing that `convert` writes, never over a file that exists.
 
 ## 🔒 Security & Safety
@@ -134,6 +135,7 @@ EH3D-STENCILCAM/
 │   ├── profile.rs                               a part of the logic
 │   ├── shot.rs                                  the picture mode of the window (--shot): its arguments, read and checked without a screen
 │   ├── sim.rs                                   a simulated laser and link: lost lines, resends, safe stop and resume
+│   ├── unite.rs                                 joins the shapes of one flash of a macro into one pad
 │   ├── viewport.rs                              zoom and pan of the picture, in plain numbers
 │   └── window.rs                                the state of the window without a screen: layer, material, parameters, cuts, export and status
 ├── tests/
@@ -155,7 +157,8 @@ EH3D-STENCILCAM/
 │   ├── crib_kerf.rs                             tests of the kerf from the crib CSV, its limits and damaged tables
 │   ├── sheets.rs                                tests of the sheets from the crib: reader, options, settings, window
 │   ├── dxf_out.rs                               tests of the drawing of the openings: read back, never over a file
-│   └── project.rs                               tests of the project: branches, out of date, command line, window and sheets
+│   ├── project.rs                               tests of the project: branches, out of date, command line, window and sheets
+│   └── unite.rs                                 tests of the pads of several shapes joined into one opening
 ├── examples/
 │   ├── paste.gtp                                a sample to try the program with
 │   └── paste.dxf                                the same pads as a drawing (DXF)
@@ -183,7 +186,7 @@ EH3D-STENCILCAM/
 
 ## ⚙️ Configuration
 
-A small settings file, `stencil.cfg` (`key = value`, one per line, `#` starts a comment), holds what is worth tuning: `lead_in_mm` and `lead_out_mm`, the length of the straight lead-in before each contour and of the lead-out after it (0.3 mm by default, from 0 to 5; 0 writes none), and `laser_wait_s`, the wait after the laser is switched on (0 by default, up to 60). `eh3d-stencilcam config` prints the file with every default (`examples/stencil.cfg` is that file) and `--config FILE` reads one; `--lead-in MM`, `--lead-out MM` and `--laser-wait SECONDS` give the same settings on the command line and win over the file. A key that is not known, given twice or out of its range is an error that says its line. The rest is given as arguments of the command line (see Interfaces) and every default is written in the help of the command (`eh3d-stencilcam help`). The fixed limits live in the code as named constants and are covered by tests. `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm` (with the options `--lead-in-round`, `--lead-out-round`, `--lead-in-rect` and `--lead-out-rect`) give the leads of the round and of the rectangular openings; they are written as comments in the file and, when they are not given, the general `lead_in_mm` and `lead_out_mm` are used. `min_web_mm` (with `--min-web`) is the narrowest web between two openings that is not warned about (0.1 mm by default, from 0 to 5; 0 gives no warning). `min_aspect` and `min_area` (with `--min-aspect` and `--min-area`) are the ratio limits under which an opening does not release the paste (1.5 and 0.66 by default), and `region_fit_percent` (with `--region-fit`, 0 by default, up to 20) opens a region that fills nearly all of its rectangle, such as a pad with cut corners, as that rectangle. `--crib FILE.csv --crib-laser NAME` takes the kerf from a laser tool of the CSV that the tool crib exports. A check that does not pass ends with the code 2. `compose_layers` (yes), `step_repeat_max_commands` (1000000), `compose_max_items` (1000000) and `compose_max_cuts` (100000) say how a layer is composed before the openings are made; with `compose_layers = no`, or past a limit, what is not drawn is a note.
+A small settings file, `stencil.cfg` (`key = value`, one per line, `#` starts a comment), holds what is worth tuning: `lead_in_mm` and `lead_out_mm`, the length of the straight lead-in before each contour and of the lead-out after it (0.3 mm by default, from 0 to 5; 0 writes none), and `laser_wait_s`, the wait after the laser is switched on (0 by default, up to 60). `eh3d-stencilcam config` prints the file with every default (`examples/stencil.cfg` is that file) and `--config FILE` reads one; `--lead-in MM`, `--lead-out MM` and `--laser-wait SECONDS` give the same settings on the command line and win over the file. A key that is not known, given twice or out of its range is an error that says its line. The rest is given as arguments of the command line (see Interfaces) and every default is written in the help of the command (`eh3d-stencilcam help`). The fixed limits live in the code as named constants and are covered by tests. `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm` (with the options `--lead-in-round`, `--lead-out-round`, `--lead-in-rect` and `--lead-out-rect`) give the leads of the round and of the rectangular openings; they are written as comments in the file and, when they are not given, the general `lead_in_mm` and `lead_out_mm` are used. `min_web_mm` (with `--min-web`) is the narrowest web between two openings that is not warned about (0.1 mm by default, from 0 to 5; 0 gives no warning). `min_aspect` and `min_area` (with `--min-aspect` and `--min-area`) are the ratio limits under which an opening does not release the paste (1.5 and 0.66 by default), and `region_fit_percent` (with `--region-fit`, 0 by default, up to 20) opens a region that fills nearly all of its rectangle, such as a pad with cut corners, as that rectangle. `--crib FILE.csv --crib-laser NAME` takes the kerf from a laser tool of the CSV that the tool crib exports. A check that does not pass ends with the code 2. `compose_layers` (yes), `step_repeat_max_commands` (1000000), `compose_max_items` (1000000) and `compose_max_cuts` (100000) say how a layer is composed before the openings are made; with `compose_layers = no`, or past a limit, what is not drawn is a note. `unite_flash_shapes` (yes) joins the shapes of one flash of a macro into one opening before it is reduced.
 
 **Server mode.** `convert --to-server` keeps the G-code (or the HP-GL plot) it has just written on the EH3D server as an artifact, with the values it was cut with, and `check --json --to-server` keeps the result of the check, so the other programs of the suite find them there. The link is the one client of the suite (`eh3d-serverclient` of EH3D-COMMON) and its keys go in the settings file: `server_address` (`host:port`; empty means off), `server_token` (write-only, never shown), `server_machine`, `server_timeout_s` (1 to 120, 15 by default), `server_retries` (0 to 5, 2 by default), `server_mdns` (`off` by default) and `server_max_answer_mib` (1 to 256, 8 by default). The refusals of the server are told by their code in the language of the system. `eh3d-stencilcam server status --config FILE` shows the settings (the token as `***`) and what the server answers. Nothing is sent without an address and the local work never depends on the server.
 
@@ -203,7 +206,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 355 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 369 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -228,7 +231,10 @@ EH3D-STENCILCAM/
 │   ├── browse.rs                                the list of files of the window that opens a file
 │   ├── cli_args.rs                              the arguments of the command line, the same file in every small utility
 │   ├── config.rs                                the settings file: the lead-in and lead-out of the cuts and the laser wait
+│   ├── crib.rs                                  the kerf of the laser and the sheets, from the CSV tables of the crib
 │   ├── dxf_in.rs                                reads a drawing (DXF): circles and rectangles become openings, the rest is a note
+│   ├── dxf_out.rs                               writes the openings as a drawing (DXF) of circles and rectangles
+│   ├── eh3dfile.rs                              the .eh3d project: the paste layers of the job in, the stencils in their own branch
 │   ├── gui.rs                                   the window (egui, with the gui feature): draws the state and passes on what the person does
 │   ├── lang.rs                                  the words of the window in the eight languages
 │   ├── layer.rs                                 reads a layer from bytes and shows what the reader says by its code
@@ -239,6 +245,7 @@ EH3D-STENCILCAM/
 │   ├── profile.rs                               a part of the logic
 │   ├── shot.rs                                  the picture mode of the window (--shot): its arguments, read and checked without a screen
 │   ├── sim.rs                                   a simulated laser and link: lost lines, resends, safe stop and resume
+│   ├── unite.rs                                 joins the shapes of one flash of a macro into one pad
 │   ├── viewport.rs                              zoom and pan of the picture, in plain numbers
 │   └── window.rs                                the state of the window without a screen: layer, material, parameters, cuts, export and status
 ├── tests/
@@ -253,7 +260,15 @@ EH3D-STENCILCAM/
 │   ├── strict.rs                                tests of the command line: options and words it does not know
 │   ├── atomic_write.rs                          tests of the write through a temporary file that is renamed
 │   ├── window_cli.rs                            tests that a build without the gui feature stays a command line
-│   └── reqs.rs                                  tests of the register of requirements
+│   ├── window_config.rs                         tests that compare the window with the command: settings file, webs, drawing
+│   ├── reqs.rs                                  tests of the register of requirements
+│   ├── shape_open.rs                            tests of the openings from macro pads, regions and tracks along an axis
+│   ├── ratio_limits.rs                          tests of the ratio limits, their reasons and the exit code 2
+│   ├── crib_kerf.rs                             tests of the kerf from the crib CSV, its limits and damaged tables
+│   ├── sheets.rs                                tests of the sheets from the crib: reader, options, settings, window
+│   ├── dxf_out.rs                               tests of the drawing of the openings: read back, never over a file
+│   ├── project.rs                               tests of the project: branches, out of date, command line, window and sheets
+│   └── unite.rs                                 tests of the pads of several shapes joined into one opening
 ├── examples/
 │   ├── paste.gtp                                a sample to try the program with
 │   └── paste.dxf                                the same pads as a drawing (DXF)
