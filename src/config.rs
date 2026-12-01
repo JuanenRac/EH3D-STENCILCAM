@@ -71,6 +71,8 @@ pub struct Settings {
     pub compose_max_items: usize,
     /// The most times a clear shape cuts a shape of a composed layer, from 0 to 10000000.
     pub compose_max_cuts: usize,
+    /// A `check` that found nothing but could not look at part of the layer ends with 0, as it did before; off (the default) ends with 2.
+    pub inconclusive_exit_zero: bool,
 }
 
 impl Settings {
@@ -116,6 +118,7 @@ impl Default for Settings {
             step_repeat_max_commands: Compose::default().max_repeated,
             compose_max_items: Compose::default().max_items,
             compose_max_cuts: Compose::default().max_cuts,
+            inconclusive_exit_zero: false,
         }
     }
 }
@@ -303,6 +306,7 @@ pub fn parse(text: &str) -> Result<Settings, String> {
             "step_repeat_max_commands",
             "compose_max_items",
             "compose_max_cuts",
+            "inconclusive_exit_zero",
             "sheet_file",
             "sheet_name",
         ];
@@ -325,6 +329,10 @@ pub fn parse(text: &str) -> Result<Settings, String> {
         match name {
             "unite_flash_shapes" => {
                 settings.unite_flash_shapes = yes_or_no(name, value).map_err(at_line)?;
+                continue;
+            }
+            "inconclusive_exit_zero" => {
+                settings.inconclusive_exit_zero = yes_or_no(name, value).map_err(at_line)?;
                 continue;
             }
             "compose_layers" => {
@@ -425,7 +433,7 @@ pub fn sheet_choice(text: &str) -> (Option<String>, Option<String>) {
 pub fn default_file() -> String {
     let d = Settings::default();
     format!(
-        "# EH3D-STENCILCAM settings\n# the straight lead-in before each contour, tangent to its first segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_in_mm = {}\n# the straight lead-out after each contour, tangent to its last segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_out_mm = {}\n# the wait after the laser is switched on (0 to {MAX_LASER_WAIT_S} seconds, 0 for none)\nlaser_wait_s = {}\n# the speed of the moves with the laser off, to estimate the time of the job (100 to 100000 mm/min, 0 for no estimate)\nrapid_mm_min = {}\n# the leads of a round opening and of a rectangular one, when they are not the ones above (0 to {MAX_LEAD_MM} mm); take the # off to use them\n# lead_in_round_mm = {}\n# lead_out_round_mm = {}\n# lead_in_rect_mm = {}\n# lead_out_rect_mm = {}\n# the speed of the cut (1 to 30000 mm/min)\nfeed_mm_min = {}\n# the top of the laser power scale, the S of the G-code (1 to 100000)\nsmax = {}\n# how many times every contour is cut (1 to {MAX_PASSES}; more for a thick material)\npasses = {}\n# the narrowest web, the sheet that stays between two openings, that is not warned about (0 to {MAX_MIN_WEB_MM} mm, 0 for no warning)\nmin_web_mm = {}\n# the smallest aspect ratio, the smaller side of an opening over the thickness of the sheet, that releases the paste ({} to {}; 1.5 by the IPC guideline)\nmin_aspect = {}\n# the smallest area ratio, the area of an opening over the area of its walls, that releases the paste ({} to {}; 0.66 by the IPC guideline)\nmin_area = {}\n# a region (a pad drawn as an outline) that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle (0 to {MAX_REGION_FIT_PERCENT}; 0 opens only an exact rectangle)\nregion_fit_percent = {}\n# join the shapes of one flash of a macro (a rounded pad drawn as a polygon, circles and lines) into one opening before it is reduced (yes or no; no makes an opening of each shape)\nunite_flash_shapes = {}\n# compose a layer with clear polarity, block apertures or apertures that are not one solid shape (yes or no; no draws them as solid copper or leaves them out, and says so)\ncompose_layers = {}\n# the most commands of a file once its step and repeat blocks are written out (0 to {MAX_COMPOSE_LIMIT}; past it a block is drawn once, and it is said)\nstep_repeat_max_commands = {}\n# the most objects of a composed layer (1 to {MAX_COMPOSE_LIMIT})\ncompose_max_items = {}\n# the most times a clear shape cuts a shape of a composed layer (0 to {MAX_COMPOSE_LIMIT}; past it what is left is said as not drawn exactly)\ncompose_max_cuts = {}\n# the sheet of the stencil material in the table of sheets that the tool crib exports (export-sheets-csv): its thickness, reduction of the openings, kerf and ratio limits replace those of the material; take the # off to use it\n# sheet_file = sheets.csv\n# sheet_name = Mylar 0.12\n",
+        "# EH3D-STENCILCAM settings\n# the straight lead-in before each contour, tangent to its first segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_in_mm = {}\n# the straight lead-out after each contour, tangent to its last segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_out_mm = {}\n# the wait after the laser is switched on (0 to {MAX_LASER_WAIT_S} seconds, 0 for none)\nlaser_wait_s = {}\n# the speed of the moves with the laser off, to estimate the time of the job (100 to 100000 mm/min, 0 for no estimate)\nrapid_mm_min = {}\n# the leads of a round opening and of a rectangular one, when they are not the ones above (0 to {MAX_LEAD_MM} mm); take the # off to use them\n# lead_in_round_mm = {}\n# lead_out_round_mm = {}\n# lead_in_rect_mm = {}\n# lead_out_rect_mm = {}\n# the speed of the cut (1 to 30000 mm/min)\nfeed_mm_min = {}\n# the top of the laser power scale, the S of the G-code (1 to 100000)\nsmax = {}\n# how many times every contour is cut (1 to {MAX_PASSES}; more for a thick material)\npasses = {}\n# the narrowest web, the sheet that stays between two openings, that is not warned about (0 to {MAX_MIN_WEB_MM} mm, 0 for no warning)\nmin_web_mm = {}\n# the smallest aspect ratio, the smaller side of an opening over the thickness of the sheet, that releases the paste ({} to {}; 1.5 by the IPC guideline)\nmin_aspect = {}\n# the smallest area ratio, the area of an opening over the area of its walls, that releases the paste ({} to {}; 0.66 by the IPC guideline)\nmin_area = {}\n# a region (a pad drawn as an outline) that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle (0 to {MAX_REGION_FIT_PERCENT}; 0 opens only an exact rectangle)\nregion_fit_percent = {}\n# join the shapes of one flash of a macro (a rounded pad drawn as a polygon, circles and lines) into one opening before it is reduced (yes or no; no makes an opening of each shape)\nunite_flash_shapes = {}\n# compose a layer with clear polarity, block apertures or apertures that are not one solid shape (yes or no; no draws them as solid copper or leaves them out, and says so)\ncompose_layers = {}\n# the most commands of a file once its step and repeat blocks are written out (0 to {MAX_COMPOSE_LIMIT}; past it a block is drawn once, and it is said)\nstep_repeat_max_commands = {}\n# the most objects of a composed layer (1 to {MAX_COMPOSE_LIMIT})\ncompose_max_items = {}\n# the most times a clear shape cuts a shape of a composed layer (0 to {MAX_COMPOSE_LIMIT}; past it what is left is said as not drawn exactly)\ncompose_max_cuts = {}\n# check: a run that finds nothing but could not look at part of the layer (a part that cannot become an opening, a file that may be cut short, no opening at all) ends with 2 (yes or no; yes ends it with 0)\ninconclusive_exit_zero = {}\n# the sheet of the stencil material in the table of sheets that the tool crib exports (export-sheets-csv): its thickness, reduction of the openings, kerf and ratio limits replace those of the material; take the # off to use it\n# sheet_file = sheets.csv\n# sheet_name = Mylar 0.12\n",
         d.lead_in_mm,
         d.lead_out_mm,
         d.laser_wait_s,
@@ -449,6 +457,7 @@ pub fn default_file() -> String {
         if d.compose_layers { "yes" } else { "no" },
         d.step_repeat_max_commands,
         d.compose_max_items,
-        d.compose_max_cuts
+        d.compose_max_cuts,
+        if d.inconclusive_exit_zero { "yes" } else { "no" }
     )
 }

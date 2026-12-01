@@ -120,6 +120,7 @@ pub enum Msg {
     FileName,
     Ready,
     Computed,
+    VerdictInconclusive,
     Exported,
     NoLayer,
     Failed,
@@ -172,7 +173,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 81] = [
+    pub const ALL: [Msg; 82] = [
         Msg::Open,
         Msg::Export,
         Msg::Language,
@@ -205,6 +206,7 @@ impl Msg {
         Msg::FileName,
         Msg::Ready,
         Msg::Computed,
+        Msg::VerdictInconclusive,
         Msg::Exported,
         Msg::NoLayer,
         Msg::Failed,
@@ -568,6 +570,16 @@ impl Msg {
                 "準備完了",
                 "就绪",
                 "Pronto",
+            ],
+            Msg::VerdictInconclusive => [
+                "Inconclusive: part of the layer could not be checked, so this is not a pass",
+                "No concluyente: una parte de la capa no se pudo comprobar, así que esto no es un aprobado",
+                "Nicht schlüssig: ein Teil der Ebene konnte nicht geprüft werden, daher ist die Prüfung nicht bestanden",
+                "Non concluant : une partie de la couche n'a pas pu être vérifiée, ce n'est donc pas une réussite",
+                "Non conclusivo: una parte del livello non è stata controllata, quindi la verifica non è superata",
+                "判定できません：レイヤーの一部を確認できなかったため、合格ではありません",
+                "无法定论：图层的一部分未能检查，因此不能算通过",
+                "Inconclusivo: uma parte da camada não pôde ser verificada, por isso isto não é uma aprovação",
             ],
             Msg::Computed => [
                 "{0} openings, {1} will not release the paste",

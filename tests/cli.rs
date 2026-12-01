@@ -295,7 +295,7 @@ fn a_layer_with_no_pads_and_a_file_that_is_not_gerber_do_not_crash() {
     fs::write(&junk, [0u8, 159, 146, 150, 255, 254, 1, 2, 3]).unwrap();
     for f in [&empty, &junk] {
         let (c, _, _) = run_full(&["check", f.to_str().unwrap()]);
-        assert!(matches!(c, Some(0) | Some(1)), "{f:?}: {c:?}");
+        assert!(matches!(c, Some(1) | Some(2)), "{f:?}: {c:?}");
         let out = dir.join("o.nc");
         let (c, _, _) = run_full(&["convert", f.to_str().unwrap(), out.to_str().unwrap()]);
         assert!(matches!(c, Some(0) | Some(1)), "{f:?}: {c:?}");
@@ -606,6 +606,35 @@ fn the_keys_of_the_link_are_read_from_stencil_cfg_with_their_ranges_and_given_on
         let (code, _, e) = run_full(&["check", l, "--thickness", "0.1", "--config", c]);
         assert_eq!(code, Some(1), "{text}");
         assert!(e.contains(word) && e.contains("line"), "{text}: {e}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_check_with_a_part_that_could_not_be_looked_at_is_inconclusive() {
+    let dir = scratch("inconclusive");
+    let (cut, empty, cfg) = (
+        dir.join("cut.gtp"),
+        dir.join("empty.gtp"),
+        dir.join("stencil.cfg"),
+    );
+    // the two pads with no end command, as a file that was cut between two lines
+    fs::write(&cut, TWO_PADS.replace("M02*\n", "")).unwrap();
+    fs::write(&empty, "%FSLAX24Y24*%\n%MOMM*%\nM02*\n").unwrap();
+    fs::write(&cfg, "inconclusive_exit_zero = yes\n").unwrap();
+    let c = cfg.to_str().unwrap();
+    for layer in [&cut, &empty] {
+        let l = layer.to_str().unwrap();
+        let (code, out, e) = run_full(&["check", l, "--thickness", "0.1"]);
+        assert_eq!(code, Some(2), "{out}{e}");
+        assert!(e.contains("inconclusive"), "{e}");
+        assert!(out.contains("not checked: "), "{out}");
+        let (code, out, e) = run_full(&["check", l, "--thickness", "0.1", "--json"]);
+        assert_eq!(code, Some(2), "{out}{e}");
+        assert!(out.starts_with("{\"not_checked\":"), "{out}");
+        let (code, out, e) = run_full(&["check", l, "--thickness", "0.1", "--config", c]);
+        assert_eq!(code, Some(0), "{out}{e}");
+        assert!(out.contains("not checked: "), "{out}");
     }
     let _ = fs::remove_dir_all(&dir);
 }

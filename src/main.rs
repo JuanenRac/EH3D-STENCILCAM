@@ -53,7 +53,7 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 --sheet-file SHEETS.csv --sheet NAME (or sheet_file and sheet_name of the settings file) takes a sheet of the table of sheets that the tool crib exports (export-sheets-csv; a file over 1 MiB is refused): its thickness, its reduction of every opening on each side (replacing the percent of --shrink, which is then refused), its kerf (a kerf of 0 takes the beam width of the laser of --crib and --crib-laser, or --kerf) and the ratio limits it gives (a limit of 0 gives none, and --min-aspect and --min-area win over the sheet, which wins over the settings file). --thickness is refused with a sheet; --kerf and --crib are refused when the sheet has a kerf of its own.
 --rapid MM_MIN (0 by default: no estimate; otherwise 100 to 100000) is the speed of the moves with the laser off: convert then prints the estimated time of the G-code job.
 --origin X,Y moves the stencil so that the lower-left corner of its openings is at X,Y (the coordinates of the board are used as they are when it is not given). --bed WIDTH,HEIGHT refuses to write when the head would leave the bed 0..WIDTH by 0..HEIGHT: a point of a contour and, in G-code, the start of a lead-in or the end of a lead-out.
---config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts); the options win over the file.
+--config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero); the options win over the file.
 --min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note.
 --min-web MM (0.1 by default, 0 to 5; 0 gives no warning) warns, in check and in convert, of two openings whose web (the sheet that stays between them) is narrower, or that touch or overlap; it never stops convert. Two openings of the same form, size and place are one hole: the second is left out, with a note on the standard error. check prints how many openings there are of each form and the paste they hold; check --json prints that and the rest of the result as one JSON object.
 --feed MM_MIN (1 to 30000, 600 by default) is the speed of the cut, --smax N (1 to 100000, 1000 by default) the top of the laser power scale and --passes N (1 to 10, 1 by default) how many times every contour is cut, all the contours once before the next pass.
@@ -62,7 +62,7 @@ A file ending in .dxf is a drawing: its circles are round openings and its close
 OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
 area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, unless --force is given. --mirror is for the stencil of the bottom side.
 
-Exit codes: 0 done; 1 a mistake in what was asked or a file that cannot be read or written; 2 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings).";
+Exit codes: 0 done; 1 a mistake in what was asked or a file that cannot be read or written; 2 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0).";
 
 /// The mark in front of an error that is a check that did not pass (the exit code is 2) and not a mistake in what was asked (the exit code is 1).
 const NOT_PASSED: char = '\u{1}';
@@ -426,12 +426,15 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let bytes = read_layer_file(&layer, max_bytes, eh3d_stencilcam::layer::language())
         .map_err(|e| format!("{layer}: {e}"))?;
     let drawing = is_drawing(&layer);
+    // whether the reader doubts that the shapes are the whole layer, or that they have this size
+    let mut doubted = false;
     let (mut openings, mut notes, reader_notes, reader_errors) = if drawing {
         let text = String::from_utf8_lossy(&bytes);
         let (o, n) = from_dxf(&text).map_err(|e| format!("{layer}: {e}"))?;
         (o, n, Vec::new(), 0)
     } else {
         let reading = read_layer(&bytes, max_bytes, &hide).map_err(|e| format!("{layer}: {e}"))?;
+        doubted = eh3d_gerberviewer::doubtful(&reading.file.diagnostics);
         let shaped = from_gerber_rules(&reading.file, arc_tolerance, &rules);
         let mut shown = reading.shown;
         shown.extend(shaped.approximated);
@@ -493,6 +496,33 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             );
         }
     }
+    // what `check` could not look at: with any of it, finding nothing is not a pass
+    let mut unchecked: Vec<String> = Vec::new();
+    if !notes.is_empty() {
+        unchecked.push(format!(
+            "{} part(s) of the layer cannot become openings",
+            notes.len()
+        ));
+    }
+    if doubted {
+        unchecked.push("the layer file may be cut short or be in other units".to_string());
+    }
+    if openings.is_empty() {
+        unchecked.push("there is no opening to check".to_string());
+    }
+    let unsure = || {
+        eh3d_stencilcam::lang::Msg::VerdictInconclusive.tr(eh3d_stencilcam::lang::Lang::from_env())
+    };
+    let inconclusive = || {
+        if unchecked.is_empty() || settings.inconclusive_exit_zero {
+            Ok(())
+        } else {
+            Err(not_passed(format!(
+                "inconclusive: {}",
+                unchecked.join("; ")
+            )))
+        }
+    };
     match cmd.as_str() {
         "check" if json => {
             let report = check_json(
@@ -503,6 +533,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 &webs,
                 duplicates_removed,
             )?;
+            // the program that reads the report is told too that it is not the whole layer
+            let report = if unchecked.is_empty() {
+                report
+            } else {
+                eprintln!("{}", unsure());
+                report.replacen('{', &format!("{{\"not_checked\":{},", unchecked.len()), 1)
+            };
             println!("{report}");
             if let Some(link) = &link {
                 let stem = std::path::Path::new(&layer)
@@ -524,7 +561,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 )?;
             }
             if problems.is_empty() {
-                Ok(())
+                inconclusive()
             } else {
                 Err(not_passed(format!(
                     "{} openings will not release the paste",
@@ -554,8 +591,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             for (_, m) in &problems {
                 println!("{m}");
             }
+            if !unchecked.is_empty() {
+                println!("{}", unsure());
+                for part in &unchecked {
+                    println!("  not checked: {part}");
+                }
+            }
             if problems.is_empty() {
-                Ok(())
+                inconclusive()
             } else {
                 Err(not_passed(format!(
                     "{} openings will not release the paste",
