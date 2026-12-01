@@ -84,6 +84,7 @@ fn a_pad_with_cut_corners_needs_the_fit_and_is_then_reported_apart() {
         0.005,
         &ShapeRules {
             region_fit_percent: 0.5,
+            ..ShapeRules::default()
         },
     );
     assert!(
@@ -95,6 +96,7 @@ fn a_pad_with_cut_corners_needs_the_fit_and_is_then_reported_apart() {
         0.005,
         &ShapeRules {
             region_fit_percent: 5.0,
+            ..ShapeRules::default()
         },
     );
     assert!(fit.notes.is_empty(), "{:?}", fit.notes);
@@ -112,6 +114,7 @@ fn a_pad_with_cut_corners_needs_the_fit_and_is_then_reported_apart() {
         0.005,
         &ShapeRules {
             region_fit_percent: 5.0,
+            ..ShapeRules::default()
         },
     );
     assert!(exact.approximated.is_empty() && exact.openings.len() == 1);
@@ -191,14 +194,16 @@ fn a_region_that_is_not_a_rectangle_says_how_much_it_fills() {
 fn the_fit_percent_is_checked_against_its_range() {
     assert!(ShapeRules::default().validate().is_ok());
     assert!(ShapeRules {
-        region_fit_percent: MAX_REGION_FIT_PERCENT
+        region_fit_percent: MAX_REGION_FIT_PERCENT,
+        ..ShapeRules::default()
     }
     .validate()
     .is_ok());
     for bad in [-0.1, MAX_REGION_FIT_PERCENT + 0.1, f64::NAN, f64::INFINITY] {
         assert!(
             ShapeRules {
-                region_fit_percent: bad
+                region_fit_percent: bad,
+                ..ShapeRules::default()
             }
             .validate()
             .is_err(),
@@ -264,6 +269,7 @@ fn damaged_shape_layers_are_read_without_a_panic_and_give_sound_openings() {
         }
         let rules = ShapeRules {
             region_fit_percent: seed.below(21) as f64,
+            ..ShapeRules::default()
         };
         let shaped = from_gerber_rules(&parse(&text), 0.005, &rules);
         assert!(
@@ -310,4 +316,204 @@ fn a_layer_with_a_pad_with_cut_corners_is_refused_with_code_two_unless_the_fit_a
     let (code, why) = run(&["--region-fit", "21"]);
     assert_eq!(code, Some(1), "{why}");
     let _ = fs::remove_dir_all(&dir);
+}
+
+// ---- the layer as its file composes it ----
+
+/// The openings and the notes of a layer of these lines, composed as `rules` say.
+fn composed(body: &str, rules: &ShapeRules) -> (Vec<Opening>, Vec<String>) {
+    let shaped = from_gerber_rules(&parse(&format!("{HEAD}{body}M02*\n")), 0.005, rules);
+    (shaped.openings, shaped.notes)
+}
+
+/// The centres and sizes of rectangular openings, in the order of x and then y.
+fn rectangles(openings: &[Opening]) -> Vec<(f64, f64, f64, f64)> {
+    let mut v: Vec<(f64, f64, f64, f64)> = openings
+        .iter()
+        .map(|o| {
+            assert_eq!(o.form, Form::Rectangle, "{o:?}");
+            (o.x, o.y, o.w, o.h)
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    v
+}
+
+fn same_rectangles(found: &[(f64, f64, f64, f64)], expected: &[(f64, f64, f64, f64)]) {
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for (f, e) in found.iter().zip(expected) {
+        assert!(
+            close(f.0, e.0) && close(f.1, e.1) && close(f.2, e.2) && close(f.3, e.3),
+            "{found:?} instead of {expected:?}"
+        );
+    }
+}
+
+const REPEATED: &str = "%ADD10R,1.0X0.5*%\nD10*\n%SRX3Y2I4.0J3.0*%\nX20000Y20000D03*\n%SR*%\n";
+const SPLIT: &str = "%ADD10R,4.0X1.0*%\n%ADD11R,1.0X2.0*%\nD10*\nX50000Y50000D03*\n%LPC*%\nD11*\nX50000Y50000D03*\n";
+const PIERCED: &str =
+    "%ADD10R,2.0X2.0*%\n%ADD11C,0.2*%\nD10*\nX50000Y50000D03*\n%LPC*%\nD11*\nX50000Y50000D03*\n";
+
+#[test]
+fn every_copy_of_a_step_and_repeat_is_an_opening() {
+    let (o, notes) = composed(REPEATED, &ShapeRules::default());
+    assert!(notes.is_empty(), "{notes:?}");
+    let mut expected = Vec::new();
+    for x in [2.0, 6.0, 10.0] {
+        for y in [2.0, 5.0] {
+            expected.push((x, y, 1.0, 0.5));
+        }
+    }
+    same_rectangles(&rectangles(&o), &expected);
+}
+
+#[test]
+fn a_clear_shape_takes_paste_away_before_the_openings_are_made() {
+    let (o, notes) = composed(SPLIT, &ShapeRules::default());
+    assert!(notes.is_empty(), "{notes:?}");
+    same_rectangles(
+        &rectangles(&o),
+        &[(3.75, 5.0, 1.5, 1.0), (6.25, 5.0, 1.5, 1.0)],
+    );
+    // a pad that is cleared away altogether leaves no opening
+    let gone = "%ADD10R,1.0X1.0*%\n%ADD11R,2.0X2.0*%\nD10*\nX20000Y20000D03*\nX80000Y20000D03*\n%LPC*%\nD11*\nX20000Y20000D03*\n";
+    let (o, notes) = composed(gone, &ShapeRules::default());
+    assert!(notes.is_empty(), "{notes:?}");
+    same_rectangles(&rectangles(&o), &[(8.0, 2.0, 1.0, 1.0)]);
+}
+
+#[test]
+fn a_block_aperture_makes_its_openings_at_each_flash() {
+    let block = "%ADD10R,1.0X0.5*%\n%ABD20*%\nD10*\nX0Y0D03*\nX20000Y0D03*\n%AB*%\nD20*\nX50000Y50000D03*\n";
+    let (o, notes) = composed(block, &ShapeRules::default());
+    assert!(notes.is_empty(), "{notes:?}");
+    same_rectangles(
+        &rectangles(&o),
+        &[(5.0, 5.0, 1.0, 0.5), (7.0, 5.0, 1.0, 0.5)],
+    );
+}
+
+#[test]
+fn a_pad_with_a_hole_is_never_the_rectangle_round_it() {
+    // the hole is under one percent of the pad: the fit would take the rectangle if the hole were not looked at
+    let fit = ShapeRules {
+        region_fit_percent: 5.0,
+        ..ShapeRules::default()
+    };
+    let with_hole = "%ADD10R,2.0X2.0X0.2*%\nD10*\nX50000Y50000D03*\n";
+    for body in [with_hole, PIERCED] {
+        let (o, notes) = composed(body, &fit);
+        assert!(o.is_empty(), "{o:?}");
+        assert!(
+            notes.len() == 1 && notes[0].contains("has a hole"),
+            "{notes:?}"
+        );
+    }
+}
+
+#[test]
+fn what_cannot_be_composed_is_still_said() {
+    let mut off = ShapeRules::default();
+    off.compose.enabled = false;
+    let (_, notes) = composed(SPLIT, &off);
+    assert!(
+        notes.iter().any(|n| n.contains("clear polarity")),
+        "{notes:?}"
+    );
+    let mut no_cut = ShapeRules::default();
+    no_cut.compose.max_cuts = 0;
+    let (_, notes) = composed(SPLIT, &no_cut);
+    assert!(
+        notes.iter().any(|n| n.contains("clear polarity")),
+        "{notes:?}"
+    );
+    let mut no_repeat = ShapeRules::default();
+    no_repeat.compose.max_repeated = 0;
+    let (o, notes) = composed(REPEATED, &no_repeat);
+    assert_eq!(o.len(), 1, "{o:?}");
+    assert!(
+        notes.iter().any(|n| n.contains("step and repeat")),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn an_outline_with_more_corners_than_can_be_cut_is_said_and_not_taken_as_cut() {
+    let mut body = String::from("%ADD11C,2.0*%\nG01*\nG36*\n");
+    let corners = 20_100;
+    for k in 0..=corners {
+        let a = std::f64::consts::TAU * f64::from(k % corners) / f64::from(corners);
+        let code = if k == 0 { 2 } else { 1 };
+        body.push_str(&format!(
+            "X{}Y{}D0{code}*\n",
+            (100_000.0 * a.cos()).round(),
+            (100_000.0 * a.sin()).round()
+        ));
+    }
+    body.push_str("G37*\n%LPC*%\nD11*\nX100000Y0D03*\n");
+    let (_, notes) = composed(&body, &ShapeRules::default());
+    assert!(
+        notes.iter().any(|n| n.contains("clear polarity")),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn the_command_cuts_a_composed_layer_and_the_settings_file_says_how() {
+    let dir = std::env::temp_dir().join(format!("eh3d_stencil_composed_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let layer = dir.join("paste.gtp");
+    fs::write(&layer, format!("{HEAD}{SPLIT}M02*\n")).unwrap();
+    let cfg = dir.join("stencil.cfg");
+    fs::write(&cfg, "compose_max_cuts = 0\n").unwrap();
+    let run = |extra: &[&str]| {
+        let out = dir.join("out.nc");
+        let _ = fs::remove_file(&out);
+        let done = Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+            .args([
+                "convert",
+                layer.to_str().unwrap(),
+                out.to_str().unwrap(),
+                "--thickness",
+                "0.1",
+            ])
+            .args(extra)
+            .output()
+            .expect("the program runs");
+        (
+            done.status.success(),
+            out.exists(),
+            String::from_utf8_lossy(&done.stderr).into_owned(),
+        )
+    };
+    let (ok, written, err) = run(&[]);
+    assert!(ok && written, "{err}");
+    let (ok, written, err) = run(&["--config", cfg.to_str().unwrap()]);
+    assert!(!ok && !written && err.contains("incomplete"), "{err}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_keys_of_the_composition_are_read_with_their_ranges() {
+    use eh3d_stencilcam::config::{parse as settings_of, Settings};
+    let s = settings_of(
+        "compose_layers = no\nstep_repeat_max_commands = 0\ncompose_max_items = 5\ncompose_max_cuts = 7\n",
+    )
+    .unwrap();
+    let c = s.shape_rules().compose;
+    assert_eq!(
+        (c.enabled, c.max_repeated, c.max_items, c.max_cuts),
+        (false, 0, 5, 7)
+    );
+    assert_eq!(Settings::default().compose(), ShapeRules::default().compose);
+    for bad in [
+        "compose_layers = maybe\n",
+        "step_repeat_max_commands = -1\n",
+        "compose_max_items = 0\n",
+        "compose_max_cuts = 10000001\n",
+        "compose_max_cuts = 1\ncompose_max_cuts = 2\n",
+    ] {
+        assert!(settings_of(bad).is_err(), "{bad}");
+    }
 }

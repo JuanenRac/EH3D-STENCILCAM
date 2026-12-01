@@ -3,10 +3,11 @@
 //! `--laser-wait`, `--rapid`), which win over the file. `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm` and `lead_out_rect_mm` (`--lead-in-round`, `--lead-out-round`, `--lead-in-rect`, `--lead-out-rect`) give the
 //! leads of the round and of the rectangular openings; one that is not given is the lead-in or the lead-out of every other opening. `feed_mm_min` (`--feed`, the speed of the cut), `smax`
 //! (`--smax`, the top of the laser power scale) and `passes` (`--passes`, how many times every contour is cut, for a thick material) complete the cut; their defaults are the conservative ones
-//! (600 mm/min, 1000 and one pass). `min_aspect` and `min_area` (`--min-aspect`, `--min-area`) are the ratio limits under which an opening is said not to release the paste and `region_fit_percent` (`--region-fit`) lets a region that nearly fills its enclosing rectangle be opened as that rectangle. `sheet_file` and `sheet_name` (`--sheet-file`, `--sheet`) choose a sheet of the table of sheets that the tool crib exports. The keys `server_address`, `server_token`, `server_machine`, `server_timeout_s`, `server_retries`, `server_mdns` and `server_max_answer_mib` set the link to the EH3D server (see `server`).
+//! (600 mm/min, 1000 and one pass). `min_aspect` and `min_area` (`--min-aspect`, `--min-area`) are the ratio limits under which an opening is said not to release the paste and `region_fit_percent` (`--region-fit`) lets a region that nearly fills its enclosing rectangle be opened as that rectangle. `compose_layers`, `step_repeat_max_commands`, `compose_max_items` and `compose_max_cuts` say how a layer is composed before the openings are made. `sheet_file` and `sheet_name` (`--sheet-file`, `--sheet`) choose a sheet of the table of sheets that the tool crib exports. The keys `server_address`, `server_token`, `server_machine`, `server_timeout_s`, `server_retries`, `server_mdns` and `server_max_answer_mib` set the link to the EH3D server (see `server`).
 //! A line that makes no sense is an error that says its number.
 
 use crate::output::{FormLeads, Lead, MAX_LEAD_MM};
+use eh3d_gerberviewer::compose::Compose;
 
 /// The default length of the lead-in and of the lead-out, in millimetres.
 pub const DEFAULT_LEAD_MM: f64 = 0.3;
@@ -60,6 +61,14 @@ pub struct Settings {
     pub min_area: f64,
     /// A region that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle, from 0 to 20 (0: only an exact rectangle).
     pub region_fit_percent: f64,
+    /// Whether a layer with clear polarity, block apertures or apertures that are not one solid shape is composed before the openings are made (yes by default).
+    pub compose_layers: bool,
+    /// The most commands a file may have once its step and repeat blocks are written out, from 0 (none is written out) to 10000000.
+    pub step_repeat_max_commands: usize,
+    /// The most objects of a composed layer, from 1 to 10000000.
+    pub compose_max_items: usize,
+    /// The most times a clear shape cuts a shape of a composed layer, from 0 to 10000000.
+    pub compose_max_cuts: usize,
 }
 
 impl Settings {
@@ -100,6 +109,10 @@ impl Default for Settings {
             min_aspect: crate::openings::MIN_ASPECT,
             min_area: crate::openings::MIN_AREA,
             region_fit_percent: 0.0,
+            compose_layers: true,
+            step_repeat_max_commands: Compose::default().max_repeated,
+            compose_max_items: Compose::default().max_items,
+            compose_max_cuts: Compose::default().max_cuts,
         }
     }
 }
@@ -117,6 +130,17 @@ impl Settings {
     pub fn shape_rules(&self) -> crate::openings::ShapeRules {
         crate::openings::ShapeRules {
             region_fit_percent: self.region_fit_percent,
+            compose: self.compose(),
+        }
+    }
+
+    /// How these settings say a layer is turned into shapes.
+    pub fn compose(&self) -> Compose {
+        Compose {
+            enabled: self.compose_layers,
+            max_repeated: self.step_repeat_max_commands,
+            max_items: self.compose_max_items,
+            max_cuts: self.compose_max_cuts,
         }
     }
 }
@@ -142,6 +166,27 @@ pub fn parse_min_area(name: &str, text: &str) -> Result<f64, String> {
 /// How much of its enclosing rectangle a region may leave empty and still be opened as that rectangle, in percent: from 0 to 20.
 pub fn parse_region_fit(name: &str, text: &str) -> Result<f64, String> {
     number_between(name, text, (0.0, MAX_REGION_FIT_PERCENT))
+}
+
+/// The most that the limits of a composed layer may be.
+pub const MAX_COMPOSE_LIMIT: usize = 10_000_000;
+
+fn whole_between(name: &str, text: &str, low: usize) -> Result<usize, String> {
+    text.trim()
+        .parse::<usize>()
+        .ok()
+        .filter(|v| (low..=MAX_COMPOSE_LIMIT).contains(v))
+        .ok_or_else(|| {
+            format!("{name} '{text}' must be a whole number from {low} to {MAX_COMPOSE_LIMIT}")
+        })
+}
+
+fn yes_or_no(name: &str, text: &str) -> Result<bool, String> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "yes" | "true" | "on" | "1" => Ok(true),
+        "no" | "false" | "off" | "0" => Ok(false),
+        _ => Err(format!("{name} '{text}' must be yes or no")),
+    }
 }
 
 fn number_in(name: &str, text: &str, max: f64, unit: &str) -> Result<f64, String> {
@@ -249,6 +294,10 @@ pub fn parse(text: &str) -> Result<Settings, String> {
             "min_aspect",
             "min_area",
             "region_fit_percent",
+            "compose_layers",
+            "step_repeat_max_commands",
+            "compose_max_items",
+            "compose_max_cuts",
             "sheet_file",
             "sheet_name",
         ];
@@ -265,6 +314,28 @@ pub fn parse(text: &str) -> Result<Settings, String> {
                 return Err(format!("line {n}: {name} has no value"));
             }
             continue;
+        }
+        // how the layer is composed
+        let at_line = |e: String| format!("line {n}: {e}");
+        match name {
+            "compose_layers" => {
+                settings.compose_layers = yes_or_no(name, value).map_err(at_line)?;
+                continue;
+            }
+            "step_repeat_max_commands" => {
+                settings.step_repeat_max_commands =
+                    whole_between(name, value, 0).map_err(at_line)?;
+                continue;
+            }
+            "compose_max_items" => {
+                settings.compose_max_items = whole_between(name, value, 1).map_err(at_line)?;
+                continue;
+            }
+            "compose_max_cuts" => {
+                settings.compose_max_cuts = whole_between(name, value, 0).map_err(at_line)?;
+                continue;
+            }
+            _ => {}
         }
         match name {
             "feed_mm_min" => {
@@ -345,7 +416,7 @@ pub fn sheet_choice(text: &str) -> (Option<String>, Option<String>) {
 pub fn default_file() -> String {
     let d = Settings::default();
     format!(
-        "# EH3D-STENCILCAM settings\n# the straight lead-in before each contour, tangent to its first segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_in_mm = {}\n# the straight lead-out after each contour, tangent to its last segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_out_mm = {}\n# the wait after the laser is switched on (0 to {MAX_LASER_WAIT_S} seconds, 0 for none)\nlaser_wait_s = {}\n# the speed of the moves with the laser off, to estimate the time of the job (100 to 100000 mm/min, 0 for no estimate)\nrapid_mm_min = {}\n# the leads of a round opening and of a rectangular one, when they are not the ones above (0 to {MAX_LEAD_MM} mm); take the # off to use them\n# lead_in_round_mm = {}\n# lead_out_round_mm = {}\n# lead_in_rect_mm = {}\n# lead_out_rect_mm = {}\n# the speed of the cut (1 to 30000 mm/min)\nfeed_mm_min = {}\n# the top of the laser power scale, the S of the G-code (1 to 100000)\nsmax = {}\n# how many times every contour is cut (1 to {MAX_PASSES}; more for a thick material)\npasses = {}\n# the narrowest web, the sheet that stays between two openings, that is not warned about (0 to {MAX_MIN_WEB_MM} mm, 0 for no warning)\nmin_web_mm = {}\n# the smallest aspect ratio, the smaller side of an opening over the thickness of the sheet, that releases the paste ({} to {}; 1.5 by the IPC guideline)\nmin_aspect = {}\n# the smallest area ratio, the area of an opening over the area of its walls, that releases the paste ({} to {}; 0.66 by the IPC guideline)\nmin_area = {}\n# a region (a pad drawn as an outline) that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle (0 to {MAX_REGION_FIT_PERCENT}; 0 opens only an exact rectangle)\nregion_fit_percent = {}\n# the sheet of the stencil material in the table of sheets that the tool crib exports (export-sheets-csv): its thickness, reduction of the openings, kerf and ratio limits replace those of the material; take the # off to use it\n# sheet_file = sheets.csv\n# sheet_name = Mylar 0.12\n",
+        "# EH3D-STENCILCAM settings\n# the straight lead-in before each contour, tangent to its first segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_in_mm = {}\n# the straight lead-out after each contour, tangent to its last segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_out_mm = {}\n# the wait after the laser is switched on (0 to {MAX_LASER_WAIT_S} seconds, 0 for none)\nlaser_wait_s = {}\n# the speed of the moves with the laser off, to estimate the time of the job (100 to 100000 mm/min, 0 for no estimate)\nrapid_mm_min = {}\n# the leads of a round opening and of a rectangular one, when they are not the ones above (0 to {MAX_LEAD_MM} mm); take the # off to use them\n# lead_in_round_mm = {}\n# lead_out_round_mm = {}\n# lead_in_rect_mm = {}\n# lead_out_rect_mm = {}\n# the speed of the cut (1 to 30000 mm/min)\nfeed_mm_min = {}\n# the top of the laser power scale, the S of the G-code (1 to 100000)\nsmax = {}\n# how many times every contour is cut (1 to {MAX_PASSES}; more for a thick material)\npasses = {}\n# the narrowest web, the sheet that stays between two openings, that is not warned about (0 to {MAX_MIN_WEB_MM} mm, 0 for no warning)\nmin_web_mm = {}\n# the smallest aspect ratio, the smaller side of an opening over the thickness of the sheet, that releases the paste ({} to {}; 1.5 by the IPC guideline)\nmin_aspect = {}\n# the smallest area ratio, the area of an opening over the area of its walls, that releases the paste ({} to {}; 0.66 by the IPC guideline)\nmin_area = {}\n# a region (a pad drawn as an outline) that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle (0 to {MAX_REGION_FIT_PERCENT}; 0 opens only an exact rectangle)\nregion_fit_percent = {}\n# compose a layer with clear polarity, block apertures or apertures that are not one solid shape (yes or no; no draws them as solid copper or leaves them out, and says so)\ncompose_layers = {}\n# the most commands of a file once its step and repeat blocks are written out (0 to {MAX_COMPOSE_LIMIT}; past it a block is drawn once, and it is said)\nstep_repeat_max_commands = {}\n# the most objects of a composed layer (1 to {MAX_COMPOSE_LIMIT})\ncompose_max_items = {}\n# the most times a clear shape cuts a shape of a composed layer (0 to {MAX_COMPOSE_LIMIT}; past it what is left is said as not drawn exactly)\ncompose_max_cuts = {}\n# the sheet of the stencil material in the table of sheets that the tool crib exports (export-sheets-csv): its thickness, reduction of the openings, kerf and ratio limits replace those of the material; take the # off to use it\n# sheet_file = sheets.csv\n# sheet_name = Mylar 0.12\n",
         d.lead_in_mm,
         d.lead_out_mm,
         d.laser_wait_s,
@@ -364,6 +435,10 @@ pub fn default_file() -> String {
         AREA_LIMIT_RANGE.0,
         AREA_LIMIT_RANGE.1,
         d.min_area,
-        d.region_fit_percent
+        d.region_fit_percent,
+        if d.compose_layers { "yes" } else { "no" },
+        d.step_repeat_max_commands,
+        d.compose_max_items,
+        d.compose_max_cuts
     )
 }
