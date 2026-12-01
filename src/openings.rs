@@ -85,6 +85,19 @@ const AXIS_EPS_MM: f64 = 1e-6;
 /// How many reasons are written one by one before the rest are counted.
 const MAX_REASONS: usize = 5;
 
+fn image_note(lang: &str) -> &'static str {
+    match lang {
+        "es" => "los parámetros de imagen del fichero (OF, SF, MI, IR, AS) no se aplican con compose_layers = no",
+        "de" => "die Bildparameter der Datei (OF, SF, MI, IR, AS) werden mit compose_layers = no nicht angewendet",
+        "fr" => "les paramètres d'image du fichier (OF, SF, MI, IR, AS) ne sont pas appliqués avec compose_layers = no",
+        "it" => "i parametri di immagine del file (OF, SF, MI, IR, AS) non sono applicati con compose_layers = no",
+        "ja" => "compose_layers = no ではファイルのイメージパラメーター (OF, SF, MI, IR, AS) は適用されません",
+        "zh" => "compose_layers = no 时不应用文件的图像参数（OF、SF、MI、IR、AS）",
+        "pt" => "os parâmetros de imagem do ficheiro (OF, SF, MI, IR, AS) não são aplicados com compose_layers = no",
+        _ => "the image parameters of the file (OF, SF, MI, IR, AS) are not applied with compose_layers = no",
+    }
+}
+
 fn stroke_opening(x0: f64, y0: f64, x1: f64, y1: f64, w: f64) -> Result<Opening, String> {
     if ![x0, y0, x1, y1, w].iter().all(|v| v.is_finite()) || w <= 0.0 {
         return Err("a track with no usable width or place".into());
@@ -207,6 +220,10 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
     let options = scene::SceneOptions { arc_tolerance_mm };
     let scene = compose::gerber_scene(file, &options, &rules.compose);
     let (mut out, mut notes) = (Vec::new(), scene.notes.clone());
+    // the plain drawing passes over the parameters of the whole image without a word: every opening would be in another place
+    if !rules.compose.enabled && !file.image.is_identity() {
+        notes.push(image_note(crate::layer::language()).to_string());
+    }
     let (mut reasons, mut approximated) = (Vec::new(), 0usize);
     for shape in &scene.shapes {
         match *shape {

@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **With `compose_layers = no` an offset, scale, mirror or rotation of the whole image is said as not applied (fix):** it was passed over without a word, so the openings could be written in another place or size; `convert` and the window refuse such a layer unless it is forced. 1 more test.
 - **The openings are made from the layer as it is composed (fix, changes what is cut):** EH3D-GERBERVIEWER is taken at v0.1.3. Every copy of a step and repeat is now cut (only the first board of a panel was drawn), clear polarity takes paste away, block apertures are flashed where they are used and apertures keep their holes and corners, so a layer that was refused for these is written when what is left are rectangles, circles and obrounds.
 - **A polygon pad is no longer cut as a circle:** it has its corners, so it is an opening only when it is a rectangle (or fits one within `region_fit_percent`); anything else is a note and is left out with `--force`. `compose_layers = no` draws as before.
 - **A shape with a hole is never opened as the rectangle round it (safety):** a region joined to a hole, or that touches itself, was accepted by `region_fit_percent` when the hole was small; it is now a note.

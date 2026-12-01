@@ -517,3 +517,28 @@ fn the_keys_of_the_composition_are_read_with_their_ranges() {
         assert!(settings_of(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn an_offset_of_the_image_that_is_not_applied_is_said() {
+    let file = parse(&format!(
+        "{HEAD}%OFA5B0*%\n%ADD10R,1.0X0.5*%\nD10*\nX20000Y30000D03*\nM02*\n"
+    ));
+    let composed = from_gerber_rules(&file, 0.005, &ShapeRules::default());
+    assert!(composed.notes.is_empty(), "{:?}", composed.notes);
+    assert!(
+        close(composed.openings[0].x, 7.0),
+        "{:?}",
+        composed.openings
+    );
+    let mut plain = ShapeRules::default();
+    plain.compose.enabled = false;
+    let shaped = from_gerber_rules(&file, 0.005, &plain);
+    assert!(
+        shaped
+            .notes
+            .iter()
+            .any(|n| n.contains("(OF, SF, MI, IR, AS)")),
+        "{:?}",
+        shaped.notes
+    );
+}
