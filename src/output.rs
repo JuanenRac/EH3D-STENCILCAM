@@ -9,11 +9,14 @@ const QUARTER: usize = 8;
 
 pub type Path = Vec<(f64, f64)>;
 
-/// The closed outline of an opening (the first point is repeated at the end), with corners of `radius` mm (a round or an obround opening is all corner).
+/// The closed outline of an opening (the first point is repeated at the end), with corners of `radius` mm (a round or an obround opening is all corner; a pad with round corners of
+/// its own keeps the larger of the two radii).
 pub fn outline(o: &Opening, radius: f64) -> Path {
     let r = match o.form {
         Form::Round | Form::Obround => o.w.min(o.h) / 2.0,
-        Form::Rectangle => radius.max(0.0).min(o.w.min(o.h) / 2.0),
+        Form::Rectangle | Form::Rounded { .. } => {
+            radius.max(o.form.pad_radius_mm()).min(o.w.min(o.h) / 2.0)
+        }
     };
     let (hw, hh) = (o.w / 2.0, o.h / 2.0);
     // the centres of the four corner arcs, counter-clockwise from the upper right one
@@ -251,11 +254,11 @@ impl FormLeads {
         }
     }
 
-    /// The leads of an opening of the form `form`: a circle uses `round`, a rectangle `rect`, an obround opening `general`.
+    /// The leads of an opening of the form `form`: a circle uses `round`, a rectangle (with sharp or round corners) `rect`, an obround opening `general`.
     pub fn for_form(&self, form: Form) -> Lead {
         match form {
             Form::Round => self.round,
-            Form::Rectangle => self.rect,
+            Form::Rectangle | Form::Rounded { .. } => self.rect,
             Form::Obround => self.general,
         }
     }

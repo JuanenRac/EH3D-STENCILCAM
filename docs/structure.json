@@ -249,6 +249,19 @@
           }
         },
         {
+          "name": "unite.rs",
+          "desc": {
+            "en": "joins the shapes of one flash of a macro into one pad",
+            "es": "une las formas de un flash de una macro en un solo pad",
+            "de": "vereint die Formen eines Makro-Flashs zu einem Pad",
+            "fr": "réunit les formes d'un flash de macro en une pastille",
+            "it": "unisce le forme di un flash di macro in una piazzola",
+            "ja": "マクロの 1 フラッシュの図形を 1 つのパッドに結合",
+            "zh": "把宏的一次闪光中的图形合并为一个焊盘",
+            "pt": "une as formas de um flash de macro num só pad"
+          }
+        },
+        {
           "name": "viewport.rs",
           "desc": {
             "en": "zoom and pan of the picture, in plain numbers",
@@ -526,6 +539,19 @@
             "ja": "プロジェクトのテスト：ブランチ、古さ、コマンドライン、ウィンドウ、シート",
             "zh": "项目测试：分支、过期、命令行、窗口和薄片",
             "pt": "testes do projeto: ramos, desatualizado, linha de comandos, janela e folhas"
+          }
+        },
+        {
+          "name": "unite.rs",
+          "desc": {
+            "en": "tests of the pads of several shapes joined into one opening",
+            "es": "pruebas de los pads de varias formas unidos en una abertura",
+            "de": "Tests der Pads aus mehreren Formen als eine Öffnung",
+            "fr": "tests des pastilles à plusieurs formes réunies",
+            "it": "test delle piazzole di più forme unite in un'apertura",
+            "ja": "複数の図形のパッドを 1 開口にするテスト",
+            "zh": "多图形焊盘合并为一个开口的测试",
+            "pt": "testes dos pads de várias formas unidos numa abertura"
           }
         }
       ]

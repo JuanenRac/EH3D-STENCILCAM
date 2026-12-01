@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A pad drawn with several shapes in one flash is one opening (fix, changes what is cut):** the usual rounded rectangle of a paste layer (a polygon, four circles and four lines in one macro) was cut as nine openings that overlap, each reduced by itself. The shapes of one flash of a macro are now joined, in the order of the macro and with its shapes that clear, before the shrink, the reduction and the kerf; a joined pad with round corners keeps them and they follow the reduction. Shapes that do not touch stay separate and two flashes are never joined. A join that leaves a hole, that has a moire or a thermal, that cannot be made safely, or that is not a rectangle, a rounded rectangle, an obround or a circle along the axes (a rounded pad at another angle, for one) is a note, so `convert` refuses the layer unless it is forced.
+- New setting of `stencil.cfg`: `unite_flash_shapes` (yes by default; `no` makes an opening of each shape as before). A drawing (`.dxf`) cannot hold a round-cornered opening: it is refused, or left out with `--force`. In the library, `ShapeRules` and `Settings` have the field `unite_flash_shapes` and `Form` has the variant `Rounded`.
+- **14 more tests** of the Rust code, for the above, on synthetic layers.
+
 ## [0.1.7] - Composed layers are cut as drawn and what cannot be drawn is refused (not tried on a machine)
 
 - **With `compose_layers = no` an offset, scale, mirror or rotation of the whole image is said as not applied (fix):** it was passed over without a word, so the openings could be written in another place or size; `convert` and the window refuse such a layer unless it is forced. 1 more test.
