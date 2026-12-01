@@ -841,7 +841,7 @@ version = "0.0.1"
 
 [[package]]
 name = "eh3d-stencilcam"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "eframe",
  "eh3d-gerberviewer",
