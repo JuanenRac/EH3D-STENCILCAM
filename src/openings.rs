@@ -1,6 +1,7 @@
 //! The openings of the stencil: one for every pad that the paste layer flashes.
 
 use crate::profile::Profile;
+use eh3d_gerberviewer::compose::{self, Compose};
 use eh3d_gerberviewer::scene::{self, Shape};
 use eh3d_parser_gerber::GerberFile;
 
@@ -39,6 +40,8 @@ pub struct ShapeRules {
     /// A region (a pad drawn as an outline, such as a macro pad with rounded corners) that fills its enclosing rectangle by at least 100 minus this percent is opened as that
     /// rectangle. 0 opens only a region that is exactly a rectangle.
     pub region_fit_percent: f64,
+    /// How the layer is turned into shapes before the openings are made: step and repeat, clear polarity, block apertures and apertures that are not one solid shape.
+    pub compose: Compose,
 }
 
 /// The most that `region_fit_percent` may be.
@@ -48,6 +51,7 @@ impl Default for ShapeRules {
     fn default() -> Self {
         ShapeRules {
             region_fit_percent: 0.0,
+            compose: Compose::default(),
         }
     }
 }
@@ -116,6 +120,17 @@ fn stroke_opening(x0: f64, y0: f64, x1: f64, y1: f64, w: f64) -> Result<Opening,
     }
 }
 
+/// Whether an outline passes twice by a corner that is not the one before or after it: a hole joined to its outline by a slit of no width, or an outline that touches itself.
+fn touches_itself(v: &[(f64, f64)]) -> bool {
+    let key = |i: usize| (v[i].0.to_bits(), v[i].1.to_bits(), i);
+    let mut order: Vec<usize> = (0..v.len()).collect();
+    order.sort_by_key(|&i| key(i));
+    order.windows(2).any(|w| {
+        let (i, j) = (w[0], w[1]);
+        v[i] == v[j] && j - i > 1 && !(i == 0 && j == v.len() - 1)
+    })
+}
+
 /// A region as an opening: the rectangle it is, or (when the rules allow it) the enclosing rectangle of a region that nearly fills it; the second value says that it was approximated.
 fn region_opening(pts: &[(f64, f64)], rules: &ShapeRules) -> Result<(Opening, bool), String> {
     if pts.iter().any(|p| !(p.0.is_finite() && p.1.is_finite())) {
@@ -159,6 +174,13 @@ fn region_opening(pts: &[(f64, f64)], rules: &ShapeRules) -> Result<(Opening, bo
         h: bh,
         form: Form::Rectangle,
     };
+    // the rectangle round a region with a hole would cut the sheet where the paste layer has no paste: no fit allows it
+    if touches_itself(&v) {
+        return Err(format!(
+            "a region at ({:.3}, {:.3}) has a hole or touches itself, so it cannot become an opening",
+            rect.x, rect.y
+        ));
+    }
     let axis_aligned = (0..v.len()).all(|i| {
         let (a, b) = (v[i], v[(i + 1) % v.len()]);
         (a.0 - b.0).abs() <= AXIS_EPS_MM || (a.1 - b.1).abs() <= AXIS_EPS_MM
@@ -182,7 +204,8 @@ fn region_opening(pts: &[(f64, f64)], rules: &ShapeRules) -> Result<(Opening, bo
 /// The same as [`from_gerber_with`] with the rules for the shapes that are not flashed pads: a track along an axis is an obround opening (a round one when it is a point), a region that
 /// is a rectangle is a rectangular one, and a region that nearly fills its enclosing rectangle may be one when `rules` say so. Every other track or region is a note with its reason.
 pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &ShapeRules) -> Shaped {
-    let scene = scene::from_gerber_with(file, &scene::SceneOptions { arc_tolerance_mm });
+    let options = scene::SceneOptions { arc_tolerance_mm };
+    let scene = compose::gerber_scene(file, &options, &rules.compose);
     let (mut out, mut notes) = (Vec::new(), scene.notes.clone());
     let (mut reasons, mut approximated) = (Vec::new(), 0usize);
     for shape in &scene.shapes {

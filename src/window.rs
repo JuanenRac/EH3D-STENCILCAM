@@ -607,7 +607,7 @@ impl Window {
                 )
             }
         };
-        // the shapes of the layer that is open depend on `region_fit_percent`
+        // the shapes of the layer that is open depend on `region_fit_percent` and on how it is composed
         let layer = match &self.layer {
             Some(old) => {
                 let mut layer = paste_from_bytes_with(
