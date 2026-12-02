@@ -1666,7 +1666,7 @@ mod tests {
             window.push(text);
             let line = Msg::DoubtfulRefused.tr(lang);
             assert!(line.contains("--force"), "{}: {line}", lang.code());
-            command.push(line);
+            command.push(line.to_string());
         }
         for list in [&mut window, &mut command] {
             list.sort();
