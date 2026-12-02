@@ -325,6 +325,10 @@ pub struct Layer {
     pub reader_notes: Vec<String>,
     /// The layer of the job of a project this one is.
     pub job: Option<JobFile>,
+    /// Whether the reader doubts that the shapes are the whole layer or have this size (no end command, units supposed or maybe inches, and the like).
+    pub doubtful: bool,
+    /// What the attribute `.FileFunction` of the file says when it is not a paste layer (`Copper`, `Legend`...).
+    pub other_function: Option<String>,
 }
 
 /// The window.
@@ -677,6 +681,21 @@ impl Window {
                 c.region_fit_percent.to_string().as_str(),
             ],
         ))
+    }
+
+    /// The warnings about the layer that is open, in the language chosen: it may be cut short or in other units, or its file says it is not a paste layer. Empty when there are none.
+    pub fn layer_warnings(&self) -> Vec<String> {
+        let Some(layer) = &self.layer else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        if layer.doubtful {
+            out.push(Msg::LayerDoubtful.tr(self.lang).to_string());
+        }
+        if let Some(function) = &layer.other_function {
+            out.push(fill(Msg::LayerNotPaste.tr(self.lang), &[function.as_str()]));
+        }
+        out
     }
 
     /// The warning of the narrow webs in the language chosen: first how many pairs there are, then at most `count` of them by the numbers of their openings. Empty when there are none.
@@ -1493,7 +1512,20 @@ pub fn paste_from_bytes_with(
         approximated: shaped.approximated,
         reader_notes: reading.shown,
         job: None,
+        doubtful: eh3d_gerberviewer::doubtful(&reading.file.diagnostics),
+        other_function: other_function(&reading.file.attributes),
     })
+}
+
+/// The function that a file declares for itself with `.FileFunction` when it is not a paste layer. None when it says paste or says nothing.
+pub fn other_function(attributes: &[eh3d_parser_gerber::Attribute]) -> Option<String> {
+    let function = attributes
+        .iter()
+        .find(|a| a.kind == "TF" && a.name == ".FileFunction")
+        .and_then(|a| a.values.first())?
+        .trim()
+        .to_string();
+    (!function.is_empty() && !function.eq_ignore_ascii_case("Paste")).then_some(function)
 }
 
 #[cfg(test)]
@@ -1520,6 +1552,78 @@ mod tests {
         let p = dir.join(name);
         fs::write(&p, text).unwrap();
         p
+    }
+
+    const NO_END: &str =
+        "%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,1.0X0.5*%\nD10*\nX20000Y20000D03*\nX40000Y20000D03*\n";
+
+    fn with_function(function: &str) -> String {
+        format!(
+            "%FSLAX24Y24*%\n%MOMM*%\n%TF.FileFunction,{function}*%\n%ADD10R,1.0X0.5*%\nD10*\nX20000Y20000D03*\nM02*\n"
+        )
+    }
+
+    #[test]
+    fn a_layer_that_was_read_whole_has_no_layer_warning() {
+        let dir = scratch("warn-none");
+        let mut w = Window::new(Lang::En);
+        assert!(w.open(&layer_in(&dir, "paste.gtp", TWO_PADS)));
+        assert!(w.layer_warnings().is_empty());
+        assert!(w.open(&layer_in(&dir, "paste_x2.gtp", &with_function("Paste,Top"))));
+        assert!(w.layer_warnings().is_empty());
+        assert!(Window::new(Lang::En).layer_warnings().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_layer_that_may_be_cut_short_shows_a_warning_in_every_language() {
+        let dir = scratch("warn-cut");
+        let file = layer_in(&dir, "cut.gtp", NO_END);
+        let mut seen = Vec::new();
+        for lang in Lang::ALL {
+            let mut w = Window::new(lang);
+            assert!(w.open(&file));
+            let warnings = w.layer_warnings();
+            assert_eq!(warnings.len(), 1, "{}", lang.code());
+            assert_eq!(warnings[0], Msg::LayerDoubtful.tr(lang));
+            seen.push(warnings[0].clone());
+        }
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), 8, "every language has its own text");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_that_says_it_is_not_a_paste_layer_shows_a_warning_with_its_function() {
+        let dir = scratch("warn-function");
+        let mut w = Window::new(Lang::En);
+        assert!(w.open(&layer_in(
+            &dir,
+            "copper.gtp",
+            &with_function("Copper,L1,Top")
+        )));
+        let warnings = w.layer_warnings();
+        assert_eq!(warnings.len(), 1);
+        assert!(
+            warnings[0].contains("Copper") && warnings[0].contains("paste"),
+            "{warnings:?}"
+        );
+        // the stencil is still worked out: the warning does not stop it
+        assert_eq!(w.openings.len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_layer_with_both_doubts_shows_both_warnings_and_a_new_layer_replaces_them() {
+        let dir = scratch("warn-both");
+        let text = NO_END.replace("%ADD10", "%TF.FileFunction,Legend,Top*%\n%ADD10");
+        let mut w = Window::new(Lang::Es);
+        assert!(w.open(&layer_in(&dir, "both.gtp", &text)));
+        assert_eq!(w.layer_warnings().len(), 2);
+        assert!(w.open(&layer_in(&dir, "paste.gtp", TWO_PADS)));
+        assert!(w.layer_warnings().is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
