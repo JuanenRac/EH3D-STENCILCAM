@@ -17,7 +17,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 374 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 379 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.8` |
 | Maturity | Functional |
-| Tests | 374 |
+| Tests | 379 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -46,7 +46,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-stencilcam` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 374 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
+| Tests | 🟡 | 379 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): open or drop a paste layer, choose the material, edit the parameters, see the pads and the cutting paths (the openings that will not release the paste in red), zoom and pan, export; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -58,6 +58,7 @@ Each line is one part of this repository and the light says how far it is today.
 * **The ratios** (`src/openings.rs`): the aspect ratio (the small side over the thickness of the sheet, at least 1.5) and the area ratio (the area of the opening over the area of its walls, at least 0.66) say whether the paste will leave the opening; an opening that fails is reported with its position, and `convert` refuses to write until it is looked at (or `--force`).
 * **The paths** (`src/output.rs`, `src/profile.rs`): rounded rectangles, circles and obrounds as closed paths in the order of a nearest-first walk; G-code for a laser at constant power with the laser off while travelling, or HP-GL at 40 units to the millimetre; profiles for Mylar, Kapton and steel with their thickness, shrink, corner radius and kerf as starting points.
 * **An incomplete stencil is not written:** `convert` refuses to write the file when the layer has pads, tracks or regions that cannot become openings (a polygon, a region that is not a rectangle, a track at an angle) unless `--force` is given.
+* **A layer that may be cut short is not written:** `convert` also refuses to write when the reader doubts that the shapes are the whole layer or have its size (no end command, units supposed or maybe inches) unless `--force` is given; the window refuses in the same way and writes only when the box to write anyway is ticked.
 * **The layer is read from its bytes:** `--max-bytes N` refuses a file over the limit (256 MiB by default); text that is not UTF-8 is read as Latin-1 with a warning. The warnings and errors of the reader are printed with their stable code and `--hide CODE[,CODE]` leaves out the notices of those codes; an error of the reader counts as a part of the layer that was lost, so `convert` refuses it unless `--force` is given. The openings come from the layer as EH3D-GERBERVIEWER composes it: every copy of a step and repeat, clear polarity taken away, block apertures at each flash and apertures with their holes and corners. A pad that is left with a hole, or with a shape that is not a rectangle, a circle or an obround, is not an opening, and what could not be composed is a note, so `convert` refuses to write unless `--force` is given. `--arc-tolerance MM` sets how closely arcs are followed, and the refusal of a large file is written in the language of the system. A layer with two different units, a second format that differs or a word written twice in a block (`units-conflict`, `format-redefined`, `word-repeated`) is refused in the same way, and the window shows these lines too.
 * **The window warns about a layer it doubts:** when the reader says that the layer may be cut short or in other units (no end command, units supposed, maybe inches), or the file says with `.FileFunction` that it is not a paste layer, a warning stays in the status bar of the window; the stencil is still worked out. `check` already ends such a layer as inconclusive.
 * **One pad, one opening:** a pad that one flash of a macro draws with several shapes (the rounded rectangle written as a polygon, four circles and four lines, for one) is joined into one opening before the shrink, the reduction and the kerf are taken, and the corners of the pad follow them. Shapes of one flash that do not touch stay separate openings and two flashes are never joined; a join that leaves a hole, that is not a rectangle, a rounded rectangle, an obround or a circle with its sides along the axes, or that cannot be made safely is a note and nothing is opened for it. `unite_flash_shapes = no` in `stencil.cfg` makes an opening of each shape, each reduced by itself. Tried on synthetic layers only.
@@ -207,7 +208,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 374 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 379 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 

@@ -172,10 +172,12 @@ pub enum Msg {
     InputFile,
     LayerDoubtful,
     LayerNotPaste,
+    DoubtfulRefused,
+    DoubtfulBlocked,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 84] = [
+    pub const ALL: [Msg; 86] = [
         Msg::Open,
         Msg::Export,
         Msg::Language,
@@ -260,6 +262,8 @@ impl Msg {
         Msg::InputFile,
         Msg::LayerDoubtful,
         Msg::LayerNotPaste,
+        Msg::DoubtfulRefused,
+        Msg::DoubtfulBlocked,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1094,6 +1098,26 @@ impl Msg {
                 "警告：このファイルは {0} レイヤーであり、ペーストレイヤーではありません。正しいファイルか確認してください",
                 "警告：该文件声明为 {0} 层，不是锡膏层；请确认文件是否正确",
                 "Aviso: o ficheiro diz que é uma camada {0}, não de pasta; verifique se é o ficheiro certo",
+            ],
+            Msg::DoubtfulRefused => [
+                "The layer file may be cut short or be in other units, so the stencil could be incomplete or have the wrong size; use --force to write it anyway",
+                "El fichero de la capa puede estar cortado o en otras unidades, así que la plantilla podría quedar incompleta o con un tamaño erróneo; use --force para escribirla de todos modos",
+                "Die Ebenendatei kann abgeschnitten sein oder andere Einheiten haben, die Schablone könnte daher unvollständig sein oder die falsche Größe haben; mit --force trotzdem schreiben",
+                "Le fichier de la couche peut être coupé ou dans d'autres unités, le pochoir pourrait donc être incomplet ou de mauvaise taille ; utilisez --force pour l'écrire quand même",
+                "Il file del livello può essere troncato o in altre unità, quindi lo stencil potrebbe essere incompleto o della misura sbagliata; usa --force per scriverlo comunque",
+                "レイヤーファイルが途中で切れているか別の単位の可能性があり、ステンシルが不完全または寸法違いになるおそれがあります。それでも書き出すには --force を使ってください",
+                "层文件可能被截断或使用其他单位，钢网可能不完整或尺寸有误；使用 --force 可强制输出",
+                "O ficheiro da camada pode estar cortado ou noutras unidades, por isso o estêncil poderia ficar incompleto ou com o tamanho errado; use --force para o escrever na mesma",
+            ],
+            Msg::DoubtfulBlocked => [
+                "The layer may be cut short or in other units, so the stencil could be incomplete or have the wrong size; tick the box to write anyway",
+                "La capa puede estar cortada o en otras unidades, así que la plantilla podría quedar incompleta o con un tamaño erróneo; marque la casilla para escribir de todos modos",
+                "Die Ebene kann abgeschnitten sein oder andere Einheiten haben, die Schablone könnte daher unvollständig sein oder die falsche Größe haben; zum Schreiben trotzdem das Kästchen anhaken",
+                "La couche peut être coupée ou dans d'autres unités, le pochoir pourrait donc être incomplet ou de mauvaise taille ; cochez la case pour écrire quand même",
+                "Il livello può essere troncato o in altre unità, quindi lo stencil potrebbe essere incompleto o della misura sbagliata; spunta la casella per scrivere comunque",
+                "レイヤーが途中で切れているか別の単位の可能性があり、ステンシルが不完全または寸法違いになるおそれがあります。それでも書き出すにはチェックを入れてください",
+                "该层可能被截断或使用其他单位，钢网可能不完整或尺寸有误；勾选此框可强制输出",
+                "A camada pode estar cortada ou noutras unidades, por isso o estêncil poderia ficar incompleto ou com o tamanho errado; assinale a caixa para escrever na mesma",
             ],
             Msg::InputFile => [
                 "The output file is the settings file or a table that was read; choose another name",

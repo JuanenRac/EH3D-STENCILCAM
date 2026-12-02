@@ -5,7 +5,8 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - **The window warns about a layer it doubts (safety):** `check` already ended a layer that may be cut short or be in other units as inconclusive, but the window said nothing. It now keeps a warning in its status bar, in the eight languages, when the reader doubts the layer, and another one when the file says with `.FileFunction` that it is not a paste layer. The stencil is still worked out.
-- **4 more tests** of the Rust code, for the above, on synthetic layers.
+- **`convert` and the window refuse a layer that may be cut short or be in other units (safety, changes what is written):** the reader doubted such a layer and `convert` still wrote the stencil. It now stops, in the eight languages, unless `--force` is given (exit code 2); the window refuses the same way and writes only when the box to write anyway is ticked.
+- **9 more tests** of the Rust code, for the above, on synthetic layers.
 
 ## [0.1.8] - The shapes of one pad are one opening and a check that cannot verify says so (not tried on a machine)
 

@@ -139,6 +139,8 @@ pub enum Status {
     NoLayer,
     Failed(String),
     Incomplete(usize),
+    /// The reader doubts that the shapes are the whole layer or have its size (cut short, other units).
+    Doubtful,
     Weak(usize),
     BadValue {
         label: Msg,
@@ -207,6 +209,7 @@ impl Status {
             Status::NoLayer => Msg::NoLayer.tr(lang).to_string(),
             Status::Failed(why) => fill(Msg::Failed.tr(lang), &[why.as_str()]),
             Status::Incomplete(n) => fill(Msg::Incomplete.tr(lang), &[n.to_string().as_str()]),
+            Status::Doubtful => Msg::DoubtfulBlocked.tr(lang).to_string(),
             Status::Weak(n) => fill(Msg::Weak.tr(lang), &[n.to_string().as_str()]),
             Status::BadValue { label, why } => {
                 fill(Msg::BadValue.tr(lang), &[label.tr(lang), why.as_str()])
@@ -1137,9 +1140,12 @@ impl Window {
         if self.force {
             return None;
         }
-        let incomplete = self.layer.as_ref().map(|l| l.notes.len())?;
+        let (incomplete, doubtful) = self.layer.as_ref().map(|l| (l.notes.len(), l.doubtful))?;
         if incomplete > 0 {
             return Some(Status::Incomplete(incomplete));
+        }
+        if doubtful {
+            return Some(Status::Doubtful);
         }
         (!self.weak.is_empty()).then_some(Status::Weak(self.weak.len()))
     }
@@ -1612,6 +1618,61 @@ mod tests {
         // the stencil is still worked out: the warning does not stop it
         assert_eq!(w.openings.len(), 1);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_layer_that_may_be_cut_short_blocks_the_export_unless_forced() {
+        let dir = scratch("doubtful-block");
+        let layer = layer_in(&dir, "cut.gtp", NO_END);
+        let out = dir.join("out.nc");
+        let mut w = Window::new(Lang::En);
+        w.set_field(0, "0.1".into());
+        assert!(w.open(&layer));
+        assert_eq!(w.status, Status::Doubtful);
+        assert!(w.status.is_problem());
+        assert!(!w.export(&out));
+        assert_eq!(w.status, Status::Doubtful);
+        assert!(!out.exists(), "nothing is written");
+        w.set_force(true);
+        assert!(w.export(&out), "{:?}", w.status);
+        assert!(out.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_layer_that_was_read_whole_is_written_without_the_box() {
+        let dir = scratch("doubtful-whole");
+        let layer = layer_in(&dir, "whole.gtp", TWO_PADS);
+        let out = dir.join("out.nc");
+        let mut w = Window::new(Lang::En);
+        w.set_field(0, "0.1".into());
+        assert!(w.open(&layer));
+        assert!(w.export(&out), "{:?}", w.status);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_refusal_for_a_doubtful_layer_is_told_in_the_eight_languages() {
+        let mut window = Vec::new();
+        let mut command = Vec::new();
+        for lang in Lang::ALL {
+            let text = Status::Doubtful.text(lang);
+            assert_eq!(text, Msg::DoubtfulBlocked.tr(lang));
+            assert!(
+                !text.contains("--force"),
+                "{}: the window has a box",
+                lang.code()
+            );
+            window.push(text);
+            let line = Msg::DoubtfulRefused.tr(lang);
+            assert!(line.contains("--force"), "{}: {line}", lang.code());
+            command.push(line);
+        }
+        for list in [&mut window, &mut command] {
+            list.sort();
+            list.dedup();
+            assert_eq!(list.len(), 8, "every language has its own text");
+        }
     }
 
     #[test]
