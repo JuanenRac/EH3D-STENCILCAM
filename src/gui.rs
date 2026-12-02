@@ -414,6 +414,9 @@ impl App {
                     OK
                 };
                 ui.label(egui::RichText::new(text).color(colour));
+                for warning in self.win.layer_warnings() {
+                    ui.label(egui::RichText::new(warning.as_str()).color(DANGER));
+                }
                 if let Some(warning) = self.win.web_texts(0).first() {
                     ui.label(egui::RichText::new(warning.as_str()).color(DANGER));
                 }

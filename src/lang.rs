@@ -170,10 +170,12 @@ pub enum Msg {
     DrawingExists,
     DrawingPlacement,
     InputFile,
+    LayerDoubtful,
+    LayerNotPaste,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 82] = [
+    pub const ALL: [Msg; 84] = [
         Msg::Open,
         Msg::Export,
         Msg::Language,
@@ -256,6 +258,8 @@ impl Msg {
         Msg::DrawingExists,
         Msg::DrawingPlacement,
         Msg::InputFile,
+        Msg::LayerDoubtful,
+        Msg::LayerNotPaste,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1070,6 +1074,26 @@ impl Msg {
                 "図面には原点もベッドもありません。空欄にしてください",
                 "图纸没有原点和工作台：请留空",
                 "Um desenho não tem origem nem mesa: deixe-os vazios",
+            ],
+            Msg::LayerDoubtful => [
+                "Warning: the layer may be cut short or in other units, so the stencil may be incomplete or have the wrong size; check the file before cutting",
+                "Aviso: la capa puede estar cortada o en otras unidades, así que la plantilla puede quedar incompleta o con un tamaño erróneo; compruebe el fichero antes de cortar",
+                "Warnung: Die Ebene kann abgeschnitten sein oder andere Einheiten haben, die Schablone kann daher unvollständig sein oder die falsche Größe haben; die Datei vor dem Schneiden prüfen",
+                "Attention : la couche peut être coupée ou dans d'autres unités, le pochoir peut donc être incomplet ou de mauvaise taille ; vérifiez le fichier avant de découper",
+                "Attenzione: il livello può essere troncato o in altre unità, quindi lo stencil può essere incompleto o della misura sbagliata; controlla il file prima di tagliare",
+                "警告：レイヤーが途中で切れているか別の単位の可能性があり、ステンシルが不完全または寸法違いになるおそれがあります。切断前にファイルを確認してください",
+                "警告：该层可能被截断或使用其他单位，钢网可能不完整或尺寸有误；切割前请检查文件",
+                "Aviso: a camada pode estar cortada ou noutras unidades, por isso o estêncil pode ficar incompleto ou com o tamanho errado; verifique o ficheiro antes de cortar",
+            ],
+            Msg::LayerNotPaste => [
+                "Warning: the file says it is a {0} layer, not a paste layer; check that it is the right file",
+                "Aviso: el fichero dice que es una capa {0}, no de pasta; compruebe que es el fichero correcto",
+                "Warnung: Die Datei bezeichnet sich als {0}-Ebene, nicht als Pastenebene; prüfen, ob es die richtige Datei ist",
+                "Attention : le fichier indique une couche {0}, pas une couche de pâte ; vérifiez que c'est le bon fichier",
+                "Attenzione: il file dichiara di essere un livello {0}, non di pasta; controlla che sia il file giusto",
+                "警告：このファイルは {0} レイヤーであり、ペーストレイヤーではありません。正しいファイルか確認してください",
+                "警告：该文件声明为 {0} 层，不是锡膏层；请确认文件是否正确",
+                "Aviso: o ficheiro diz que é uma camada {0}, não de pasta; verifique se é o ficheiro certo",
             ],
             Msg::InputFile => [
                 "The output file is the settings file or a table that was read; choose another name",
