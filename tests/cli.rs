@@ -298,7 +298,8 @@ fn a_layer_with_no_pads_and_a_file_that_is_not_gerber_do_not_crash() {
         assert!(matches!(c, Some(1) | Some(2)), "{f:?}: {c:?}");
         let out = dir.join("o.nc");
         let (c, _, _) = run_full(&["convert", f.to_str().unwrap(), out.to_str().unwrap()]);
-        assert!(matches!(c, Some(0) | Some(1)), "{f:?}: {c:?}");
+        // a file that may be cut short is refused with 2 unless it is forced
+        assert!(matches!(c, Some(0) | Some(1) | Some(2)), "{f:?}: {c:?}");
     }
     let _ = fs::remove_dir_all(&dir);
 }
