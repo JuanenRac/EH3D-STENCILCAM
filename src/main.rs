@@ -60,7 +60,7 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 A file ending in .dxf is a drawing: its circles are round openings and its closed rectangles with the sides along the axes are rectangular ones (the unit of the drawing is read); any other entity is a note and, as for a layer, convert refuses to write unless --force is given.
 
 OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
-area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, unless --force is given. --mirror is for the stencil of the bottom side.
+area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, or when the reader doubts that the layer is whole or in these units (it may be cut short), unless --force is given. --mirror is for the stencil of the bottom side.
 
 Exit codes: 0 done; 1 a mistake in what was asked or a file that cannot be read or written; 2 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0).";
 
@@ -465,6 +465,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             "{} part(s) of the layer cannot become openings (see the notes above): the stencil would be incomplete; use --force to write it anyway",
             notes.len()
         )));
+    }
+    // a layer that may be cut short or in other units may not be the whole stencil or have its size: it is written only when it is asked for
+    if cmd == "convert" && doubted && !force {
+        return Err(not_passed(
+            eh3d_stencilcam::lang::Msg::DoubtfulRefused
+                .tr(eh3d_stencilcam::lang::Lang::from_env())
+                .to_string(),
+        ));
     }
     let shown: Vec<_> = openings
         .iter()

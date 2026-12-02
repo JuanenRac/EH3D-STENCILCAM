@@ -298,7 +298,8 @@ fn a_layer_with_no_pads_and_a_file_that_is_not_gerber_do_not_crash() {
         assert!(matches!(c, Some(1) | Some(2)), "{f:?}: {c:?}");
         let out = dir.join("o.nc");
         let (c, _, _) = run_full(&["convert", f.to_str().unwrap(), out.to_str().unwrap()]);
-        assert!(matches!(c, Some(0) | Some(1)), "{f:?}: {c:?}");
+        // a file that may be cut short is refused with 2 unless it is forced
+        assert!(matches!(c, Some(0) | Some(1) | Some(2)), "{f:?}: {c:?}");
     }
     let _ = fs::remove_dir_all(&dir);
 }
@@ -636,5 +637,45 @@ fn a_check_with_a_part_that_could_not_be_looked_at_is_inconclusive() {
         assert_eq!(code, Some(0), "{out}{e}");
         assert!(out.contains("not checked: "), "{out}");
     }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn convert_writes_nothing_for_a_layer_that_may_be_cut_short_unless_forced() {
+    let dir = scratch("doubtful");
+    let layer = dir.join("cut.gtp");
+    // the two pads with no end command, as a file that was cut between two lines
+    fs::write(&layer, TWO_PADS.replace("M02*\n", "")).unwrap();
+    let out = dir.join("cut.nc");
+    let (l, o) = (layer.to_str().unwrap(), out.to_str().unwrap());
+    let (c, _, e) = run_full(&["convert", l, o, "--thickness", "0.1"]);
+    assert_eq!(
+        c,
+        Some(2),
+        "a layer that was not read whole is a check that did not pass: {e}"
+    );
+    assert!(e.contains("--force"), "{e}");
+    assert!(!out.exists(), "nothing is written");
+    let (c, _, e) = run_full(&["convert", l, o, "--thickness", "0.1", "--force"]);
+    assert_eq!(c, Some(0), "{e}");
+    assert!(out.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn convert_writes_a_layer_that_was_read_whole_without_force() {
+    let dir = scratch("whole");
+    let layer = dir.join("whole.gtp");
+    fs::write(&layer, TWO_PADS).unwrap();
+    let out = dir.join("whole.nc");
+    let (c, _, e) = run_full(&[
+        "convert",
+        layer.to_str().unwrap(),
+        out.to_str().unwrap(),
+        "--thickness",
+        "0.1",
+    ]);
+    assert_eq!(c, Some(0), "{e}");
+    assert!(out.exists());
     let _ = fs::remove_dir_all(&dir);
 }

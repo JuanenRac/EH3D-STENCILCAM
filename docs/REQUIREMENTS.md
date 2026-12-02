@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because no stencil has been cut with these files and nothing of this program has run on a real laser.
 
-The register has 60 requirements: 53 implemented, 5 prototype, 2 planned and 0 validated. By progress: 53 done, 5 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 61 requirements: 54 implemented, 5 prototype, 2 planned and 0 validated. By progress: 54 done, 5 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -109,3 +109,4 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | STNC-058 | The openings are made from the layer as its file composes it (step and repeat, clear polarity, block apertures, holes), and what cannot be composed or opened is said and not written. | implemented | done | host-test | `shape_open::a_clear_shape_takes_paste_away_before_the_openings_are_made` | Tried on synthetic layers only; no stencil has been cut. |
 | STNC-059 | The shapes of one flash of a macro are joined into one opening before it is reduced and the kerf is taken; shapes apart and separate flashes are not joined, and a join that cannot be opened safely is said and not written. | implemented | done | host-test | `unite::the_cut_of_a_joined_pad_has_the_area_and_the_outline_of_the_theory` | Tried on synthetic layers only; a general outline and a rounded pad at an angle are notes. |
 | STNC-060 | The window shows a warning when the layer may be cut short or in other units, and when its file says it is not a paste layer. | implemented | done | host-test | `src/window::a_layer_that_may_be_cut_short_shows_a_warning_in_every_language` | Tried on synthetic files only; the window has not been looked at on a screen. |
+| STNC-061 | `convert` and the window refuse a layer that the reader doubts (it may be cut short or be in other units) unless `--force` is given or the box to write anyway is ticked, and say so in the eight languages. | implemented | done | host-test | `cli::convert_writes_nothing_for_a_layer_that_may_be_cut_short_unless_forced` | Tried on synthetic layers only; the window has not been looked at on a screen. |
