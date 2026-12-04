@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **EH3D-COMMON 0.4.4** is the version the workflows build with.
 - **The window warns about a layer it doubts (safety):** `check` already ended a layer that may be cut short or be in other units as inconclusive, but the window said nothing. It now keeps a warning in its status bar, in the eight languages, when the reader doubts the layer, and another one when the file says with `.FileFunction` that it is not a paste layer. The stencil is still worked out.
 - **`convert` and the window refuse a layer that may be cut short or be in other units (safety, changes what is written):** the reader doubted such a layer and `convert` still wrote the stencil. It now stops, in the eight languages, unless `--force` is given (exit code 2); the window refuses the same way and writes only when the box to write anyway is ticked.
 - **9 more tests** of the Rust code, for the above, on synthetic layers.
