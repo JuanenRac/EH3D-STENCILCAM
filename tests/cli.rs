@@ -31,6 +31,26 @@ fn a_layer_with_pads_that_cannot_be_opened_is_not_written_unless_forced() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_layer_with_no_opening_writes_no_program_even_forced() {
+    let dir = scratch("no_opening_at_all");
+    let layer = dir.join("paste.gtp");
+    fs::write(&layer, "%FSLAX24Y24*%\n%MOMM*%\nM02*\n").unwrap();
+    let l = layer.to_str().unwrap();
+    for name in ["out.nc", "out.plt", "out.dxf"] {
+        let out = dir.join(name);
+        for extra in [&[][..], &["--force"][..]] {
+            let mut args = vec!["convert", l, out.to_str().unwrap(), "--thickness", "0.1"];
+            args.extend_from_slice(extra);
+            let (code, said, why) = run_full(&args);
+            assert_eq!(code, Some(2), "{name}: {said}{why}");
+            assert!(why.contains("no opening"), "{name}: {why}");
+            assert!(!out.exists(), "{name} was written");
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 // ---- the command line, more edges ----
 
 const TWO_PADS: &str =

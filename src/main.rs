@@ -616,6 +616,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         "convert" => {
             let out = args.get(1).ok_or("convert needs an output file")?;
+            // a program with no opening cuts nothing: it is not written, with --force either
+            if openings.is_empty() {
+                return Err(not_passed(
+                    eh3d_stencilcam::lang::Msg::NoOpeningRefused
+                        .tr(eh3d_stencilcam::lang::Lang::from_env())
+                        .to_string(),
+                ));
+            }
             if !problems.is_empty() && !force {
                 return Err(not_passed(format!("{} openings will not release the paste (run check to see them, or --force):\n{}", problems.len(), problems.iter().map(|(_, m)| m.as_str()).collect::<Vec<_>>().join("\n"))));
             }
