@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.9] - Unread or doubtful input no longer reaches the machine: layers, outlines, height maps and travel are checked
+
 - **EH3D-GERBERVIEWER v0.1.4** is the version the workflows build with.
 - **`convert` writes nothing when there is no opening (safety, changes exit codes):** a layer with no pad gave a G-code or HP-GL program that cuts nothing and ended with 0. It now ends with 2 and the reason, in the eight languages, and no file is written, with `--force` either.
 - **1 more test** of the Rust code, for the above.
