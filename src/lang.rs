@@ -174,10 +174,11 @@ pub enum Msg {
     LayerNotPaste,
     DoubtfulRefused,
     DoubtfulBlocked,
+    NoOpeningRefused,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 86] = [
+    pub const ALL: [Msg; 87] = [
         Msg::Open,
         Msg::Export,
         Msg::Language,
@@ -264,6 +265,7 @@ impl Msg {
         Msg::LayerNotPaste,
         Msg::DoubtfulRefused,
         Msg::DoubtfulBlocked,
+        Msg::NoOpeningRefused,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1098,6 +1100,16 @@ impl Msg {
                 "警告：このファイルは {0} レイヤーであり、ペーストレイヤーではありません。正しいファイルか確認してください",
                 "警告：该文件声明为 {0} 层，不是锡膏层；请确认文件是否正确",
                 "Aviso: o ficheiro diz que é uma camada {0}, não de pasta; verifique se é o ficheiro certo",
+            ],
+            Msg::NoOpeningRefused => [
+                "The layer gives no opening, so there is no stencil to write",
+                "La capa no da ninguna abertura, así que no hay plantilla que escribir",
+                "Die Ebene ergibt keine Öffnung, es gibt also keine Schablone zu schreiben",
+                "La couche ne donne aucune ouverture, il n'y a donc pas de pochoir à écrire",
+                "Il livello non dà alcuna apertura, quindi non c'è uno stencil da scrivere",
+                "レイヤーから開口が一つも得られないため、書き出すステンシルがありません",
+                "该层没有任何开孔，因此没有可输出的钢网",
+                "A camada não dá nenhuma abertura, por isso não há estêncil para escrever",
             ],
             Msg::DoubtfulRefused => [
                 "The layer file may be cut short or be in other units, so the stencil could be incomplete or have the wrong size; use --force to write it anyway",
