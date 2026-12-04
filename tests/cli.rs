@@ -33,7 +33,7 @@ fn a_layer_with_pads_that_cannot_be_opened_is_not_written_unless_forced() {
 
 #[test]
 fn a_layer_with_no_opening_writes_no_program_even_forced() {
-    let dir = scratch("empty");
+    let dir = scratch("no_opening_at_all");
     let layer = dir.join("paste.gtp");
     fs::write(&layer, "%FSLAX24Y24*%\n%MOMM*%\nM02*\n").unwrap();
     let l = layer.to_str().unwrap();

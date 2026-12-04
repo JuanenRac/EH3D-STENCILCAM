@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **EH3D-GERBERVIEWER v0.1.4** is the version the workflows build with.
 - **`convert` writes nothing when there is no opening (safety, changes exit codes):** a layer with no pad gave a G-code or HP-GL program that cuts nothing and ended with 0. It now ends with 2 and the reason, in the eight languages, and no file is written, with `--force` either.
 - **1 more test** of the Rust code, for the above.
 - **EH3D-COMMON 0.4.4** is the version the workflows build with.
