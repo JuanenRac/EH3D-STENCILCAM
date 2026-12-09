@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/fuzz.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Damaged drawings and layers with a fixed seed: every cut of the example drawing and many copies of it with bytes changed, inserted or cut are read without a panic, and every opening
 //! that comes out is finite and has a size. The seed is fixed, so a failure is the same failure every time.
 

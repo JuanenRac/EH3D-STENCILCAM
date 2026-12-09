@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/estimate.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The estimated time of a job: values worked out by hand for a rectangle (and for two), the rapid speed of the settings file and of the command line, and the text of a duration.
 
 use eh3d_stencilcam::config::{parse as parse_settings, parse_rapid};

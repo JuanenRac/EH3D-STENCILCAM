@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/crib.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The kerf of the laser from the tool crib of the suite. The crib program exports its tools as a CSV table (a header row, commas, double quotes around a text that has a comma, a
 //! quote or a line break); a tool of the kind `laser` has the width of its beam in `diameter_mm`, and that is the kerf of the cut. The table is read with limits: a file over
 //! [`MAX_CRIB_BYTES`] or with more than [`MAX_CRIB_ROWS`] rows is refused, and every fault names its row.

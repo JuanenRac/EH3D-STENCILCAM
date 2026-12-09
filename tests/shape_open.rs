@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/shape_open.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The shapes of a paste layer that are not flashed pads: a macro pad that is a rectangle, a rectangle drawn as a region, and a track along an axis become openings; the rest are notes
 //! with their reason, and a region that nearly fills its rectangle is opened as that rectangle only when it is asked for.
 

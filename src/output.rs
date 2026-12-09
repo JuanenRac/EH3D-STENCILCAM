@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/output.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The closed paths of the openings and the files that carry them to a laser (G-code) or to a plotter (HP-GL).
 
 use crate::openings::{adjusted, Form, Opening};

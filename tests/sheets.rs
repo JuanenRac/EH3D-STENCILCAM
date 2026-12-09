@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/sheets.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The sheets of stencil material from the table of sheets that the tool crib exports: the reader (columns by name, limits, faults that name their row, a fuzz with a fixed seed), the
 //! options `--sheet-file` and `--sheet` and their keys in the settings file, which of the sources wins, and the window that shows the sheet that was chosen.
 

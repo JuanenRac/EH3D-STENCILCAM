@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/placement.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! `--origin` and `--bed` place the stencil on the sheet.
 
 use eh3d_stencilcam::output::{move_to_origin, outside_bed};

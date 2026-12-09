@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/dxf_out.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The openings of a stencil written as a drawing, the counterpart of [`crate::dxf_in`]: a round opening is a `CIRCLE` and a rectangular one a closed `LWPOLYLINE` of four corners with
 //! the sides along the axes, in millimetres (`$INSUNITS` 4), so that the drawing is read back as the same openings. The text is the same for the same openings: no date, no handle
 //! and one layer. An obround opening has no entity that [`crate::dxf_in`] reads, so it is refused unless the caller leaves it out. A drawing is never written over a file that exists

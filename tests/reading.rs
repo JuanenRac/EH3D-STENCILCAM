@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/reading.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_stencilcam::layer::{hidden_codes, read_layer};
 use std::fs;
 use std::process::Command;

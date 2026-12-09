@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/crib_kerf.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The kerf of the laser from the CSV that the tool crib of the suite exports: a laser tool of the table gives the width of its beam. The file is read with limits, every fault names its
 //! row, and nothing a damaged table holds ever panics.
 

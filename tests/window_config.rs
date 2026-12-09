@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/window_config.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The window reads `stencil.cfg` as `--config` of the command does, warns of the same narrow webs and, for a name that ends in `.dxf`, writes the drawing `convert` writes. Every
 //! test runs the command on the same files and compares.
 

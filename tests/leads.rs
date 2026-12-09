@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/leads.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The straight tangent lead-in and lead-out of every cut, and the settings file that gives their length: cases worked out by hand for a rectangle and a circle, the range of the
 //! values, the walk of the strict mode over the result and the command line.
 

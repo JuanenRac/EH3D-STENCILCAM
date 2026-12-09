@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/lead_forms.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The lead-in and the lead-out by form: a round opening and a rectangular one can have their own, and the ones that are not given are the general ones. Values worked out by hand for
 //! a rectangle of 2 x 1 mm (its first side runs from (1, 0.5) towards -x and its last one comes up into (1, 0.5)) and a circle (its first chord leaves (1, 0) in the direction
 //! (-sin 5.625 degrees, cos 5.625 degrees) = (-0.098017, 0.995185)).

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/dxf_in.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The openings of a stencil drawn in a DXF file (the text form): a circle (`CIRCLE`) is a round opening and a closed light polyline (`LWPOLYLINE`) of four corners with square corners
 //! and sides along the axes is a rectangular one. Anything else that is drawn (lines, arcs, other polylines, text) cannot become an opening and is a note, once each kind. The drawing's own unit
 //! (`$INSUNITS`: from micro-inches to hectometres, among them inches, feet, mils, millimetres, centimetres and metres) is turned into millimetres; a drawing that does not say is taken to be in millimetres, and a code that is not known is a note.

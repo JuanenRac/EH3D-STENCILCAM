@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/profile.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What the material of the stencil asks for. The numbers are starting points taken from common practice, to be tried on a scrap of the material.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

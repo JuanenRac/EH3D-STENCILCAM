@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/ratio_limits.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The limits under which an opening does not release the paste are settings (`min_aspect` and `min_area`), each reason names the ratio, its limit and the thickest sheet that would do,
 //! and a check that did not pass ends with the code 2.
 

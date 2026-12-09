@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/openings.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The openings of the stencil: one for every pad that the paste layer flashes.
 
 use crate::profile::Profile;

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/unite.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A pad drawn by several shapes in one flash (an aperture macro of several primitives, such as the rounded rectangle that is written as a polygon, four circles and four lines) is one
 //! opening: the shapes are joined before any opening is made, so that the reduction and the kerf are taken from the outline of the pad and not from each of its pieces.
 //!

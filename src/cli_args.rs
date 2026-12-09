@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/cli_args.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-STENCILCAM - command line arguments.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 //

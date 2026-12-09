@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/atomic_write.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The program for the laser is written through a temporary file that is renamed over the real one: a file is never left half written, and a failure leaves the old file and no
 //! temporary file.
 

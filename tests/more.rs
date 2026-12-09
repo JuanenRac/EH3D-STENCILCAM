@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More tests: the materials and their limits, the reading of a layer (size limit, hidden notices), and the G-code and HP-GL of the cuts.
 
 use eh3d_stencilcam::layer::{hidden_codes, read_layer};

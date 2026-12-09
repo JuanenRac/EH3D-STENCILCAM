@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/window.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The state of the window, without any screen: the paste layer that is open, the material and the parameters being edited, the openings and the paths worked out from them, what was
 //! last said to the person and the zoom of the picture. The screen (`gui`, built with the `gui` feature) only draws this and passes on what the person does, so everything here is
 //! tested as plain code.

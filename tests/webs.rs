@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/webs.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The webs between openings, the openings that repeat another one, the paste an opening holds, the summary of `check` and `check --json`.
 
 use eh3d_stencilcam::config::{default_file, parse, parse_min_web, Settings, DEFAULT_MIN_WEB_MM};

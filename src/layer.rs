@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - src/layer.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Reading a paste layer from the bytes of a file: the size limit and the text that is not UTF-8 are the business of the reader, and what the reader says about the file is
 //! shown by the stable code of each notice, so that a notice can be hidden without depending on its wording.
 

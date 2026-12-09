@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/dxf_out.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The drawing of the openings of a stencil, the counterpart of the drawing that is read: circles and rectangles in millimetres that read back as the same openings, the same text for the
 //! same openings, an obround opening refused, and a file that exists never replaced unless it is asked.
 

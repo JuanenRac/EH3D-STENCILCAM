@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/dxf.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The drawing of a stencil in a DXF file, and the speed, the laser scale and the passes of the cut: what becomes an opening and what is a note, the unit of the drawing, the settings
 //! file and the command line over the example files.
 

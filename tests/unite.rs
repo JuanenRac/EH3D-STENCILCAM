@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/unite.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A pad drawn by several shapes in one flash of a macro is one opening: the shapes are joined before the pad is reduced and the kerf is taken. The macros of these tests are written
 //! here; the rounded rectangle has the usual build of a polygon, four circles and four lines.
 

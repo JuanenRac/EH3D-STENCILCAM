@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/window_program.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The window writes the program `convert` writes with the same values (leads, wait of the laser, passes, origin and bed), and both count the leads in the limit of the bed.
 
 use eh3d_stencilcam::lang::{Lang, Msg};

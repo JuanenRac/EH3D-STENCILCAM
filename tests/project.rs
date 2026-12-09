@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STENCILCAM - tests/project.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The `.eh3d` project: the paste layers are read from the job, each stencil is kept in the branch of this program only, a job that changes makes them out of date, and the window chooses
 //! the layer of the job and the sheet of the table. Every file is made here from invented data.
 
