@@ -1506,7 +1506,14 @@ pub fn paste_from_bytes_with(
         eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM,
         rules,
     );
+    let polygons = shaped.polygons.len();
     let (openings, mut notes) = (shaped.openings, shaped.notes);
+    // the window shows and measures openings along the axes only: a polygon is in the program of the command line, and the window says that it leaves it out
+    if polygons > 0 {
+        notes.push(format!(
+            "{polygons} polygon opening(s) are not shown in the window (convert writes them)"
+        ));
+    }
     // what the reader lost is lost from the stencil too
     for _ in 0..reading.errors {
         notes.push(String::from("reader error"));

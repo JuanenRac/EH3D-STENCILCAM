@@ -210,6 +210,19 @@
           }
         },
         {
+          "name": "polygon.rs",
+          "desc": {
+            "en": "openings that follow a polygon or a track at an angle",
+            "es": "aperturas que siguen un polígono o una pista en ángulo",
+            "de": "Öffnungen, die einem Polygon oder einer schrägen Leiterbahn folgen",
+            "fr": "ouvertures qui suivent un polygone ou une piste en biais",
+            "it": "aperture che seguono un poligono o una pista inclinata",
+            "ja": "多角形や斜めのトラックに沿う開口",
+            "zh": "沿多边形或斜向走线的开口",
+            "pt": "aberturas que seguem um polígono ou uma pista em ângulo"
+          }
+        },
+        {
           "name": "profile.rs",
           "desc": {
             "en": "a part of the logic",

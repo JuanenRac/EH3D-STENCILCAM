@@ -21,6 +21,7 @@ pub mod lang;
 pub mod layer;
 pub mod openings;
 pub mod output;
+pub mod polygon;
 pub mod profile;
 pub mod server;
 pub mod shot;

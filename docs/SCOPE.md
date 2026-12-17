@@ -18,7 +18,7 @@ The CAM program of the suite for solder-paste stencils: it reads the pads flashe
 ## What it will not do
 
 * No decision about the limits of a laser machine, its interlocks or its emergency stop (see below).
-* No opening that follows a polygon or a track at an angle yet; a polygon pad is cut as a circle with a note (see `NOT_YET.md`).
+* An opening that follows a polygon or a track at an angle only with `polygon_openings` (off by default), in G-code and HP-GL, with sharp corners; without it a polygon is a note with its reason (see `NOT_YET.md`).
 * No multi-pass cutting step by step for a steel sheet.
 * No claim that a stencil cut with this output prints well: the profiles are starting points and nothing has been cut.
 * No claim that anything was proven on a laser: the evidence of every capability is `simulator` or `host-test`.
