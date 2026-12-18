@@ -156,7 +156,7 @@ EH3D-STENCILCAM/
 │   ├── window_config.rs                         比较窗口与命令的测试：设置、连桥、图纸
 │   ├── reqs.rs                                  需求登记表的测试
 │   ├── shape_open.rs                            宏焊盘、区域和沿轴走线生成开口的测试
-│   ├── ratio_limits.rs                          比值下限、其原因和退出码 2 的测试
+│   ├── ratio_limits.rs                          比值下限、其原因和退出码 1 的测试
 │   ├── crib_kerf.rs                             从工具库 CSV 读取切缝宽度、其限制和损坏表格的测试
 │   ├── sheets.rs                                工具库板材的测试：读取、选项、设置和窗口
 │   ├── dxf_out.rs                               开口图纸的测试：回读，绝不覆盖已有文件
@@ -185,11 +185,11 @@ EH3D-STENCILCAM/
 └── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   参与贡献、行为准则和许可证
 ```
 
-**套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支，即一个 `.eh3dproj` 包）的图层和项目中保存的钢网；`project convert FILE.eh3d [--layer NAME] [--plt]` 用与 `convert` 相同的选项和拒绝条件，把作业的每个锡膏层（或指定的图层）转换为钢网，并连同该图层的副本和来源分支的内容只保存到 `stencilcam/` 分支。之后作业如有改动，`project info` 会提示钢网已过期，并以 2 结束。在窗口中，拖入 `.eh3d` 会打开其作业的锡膏层（顶面和底面从列表中选择），钢网可保存回项目；薄片表（`.csv`，拖入或用按钮打开）以列表方式提供薄片。当保存会移除项目或其分支的签名时，窗口会先询问，不同意则什么也不写。自在窗口中打开或保存之后被另一个程序保存过的工程不会被覆盖（在等待确认期间被保存也一样）：窗口会提示，并可选择重新读取工程（若作业中仍有同一层则使用该层）、以其他名称保存一个包含该钢网的副本，或关闭。命令 `project convert` 同样会检查：如果在生成钢网期间有其他程序保存了项目，则不会覆盖写入任何内容。
+**套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支，即一个 `.eh3dproj` 包）的图层和项目中保存的钢网；`project convert FILE.eh3d [--layer NAME] [--plt]` 用与 `convert` 相同的选项和拒绝条件，把作业的每个锡膏层（或指定的图层）转换为钢网，并连同该图层的副本和来源分支的内容只保存到 `stencilcam/` 分支。之后作业如有改动，`project info` 会提示钢网已过期，并以 1 结束。在窗口中，拖入 `.eh3d` 会打开其作业的锡膏层（顶面和底面从列表中选择），钢网可保存回项目；薄片表（`.csv`，拖入或用按钮打开）以列表方式提供薄片。当保存会移除项目或其分支的签名时，窗口会先询问，不同意则什么也不写。自在窗口中打开或保存之后被另一个程序保存过的工程不会被覆盖（在等待确认期间被保存也一样）：窗口会提示，并可选择重新读取工程（若作业中仍有同一层则使用该层）、以其他名称保存一个包含该钢网的副本，或关闭。命令 `project convert` 同样会检查：如果在生成钢网期间有其他程序保存了项目，则不会覆盖写入任何内容。
 
 ## ⚙️ 配置
 
-一个小的设置文件 `stencil.cfg`（`键 = 值`，每行一个，`#` 开始注释）保存值得调整的内容：`lead_in_mm` 和 `lead_out_mm` 是每条轮廓之前的直线引入段和之后的引出段的长度（默认 0.3 mm，范围 0 到 5；0 表示不写），`laser_wait_s` 是激光点亮后的等待（默认 0，最长 60）。`eh3d-stencilcam config` 会打印带有所有默认值的文件（`examples/stencil.cfg` 就是该文件），`--config FILE` 读取文件；`--lead-in MM`、`--lead-out MM` 和 `--laser-wait 秒数` 在命令行给出同样的设置并优先于文件。未知的键、重复的键或超出范围的值会报错并指出其行号。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-stencilcam help`）。固定的限制是代码中的具名常量，并有测试覆盖。`lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm`（对应选项 `--lead-in-round`、`--lead-out-round`、`--lead-in-rect` 和 `--lead-out-rect`）分别给出圆形开口和矩形开口的引入段和引出段；它们在文件中以注释形式给出，未给出时使用通用的 `lead_in_mm` 和 `lead_out_mm`。 `min_web_mm`（对应 `--min-web`）是两个开口之间不会被警告的最窄桥宽（默认 0.1 mm，范围 0 至 5；0 表示不警告）。 `min_aspect` 和 `min_area`（对应 `--min-aspect` 和 `--min-area`）是开口无法释放锡膏的比值下限（默认 1.5 和 0.66）；`region_fit_percent`（对应 `--region-fit`，默认 0，最大 20）会把几乎填满其外接矩形的区域（如切角焊盘）按该矩形开口。`--crib FILE.csv --crib-laser NAME` 从工具库导出的 CSV 中的激光工具取切缝宽度。未通过的检查以代码 2 结束。 `compose_layers`（yes）、`step_repeat_max_commands`（1000000）、`compose_max_items`（1000000）和 `compose_max_cuts`（100000）说明在生成开口之前如何合成图层；当 `compose_layers = no` 或超过上限时，未绘出的内容会记为说明。 `unite_flash_shapes`（yes）在缩小之前把宏的一次闪光中的图形合并为一个开口。 `polygon_openings`（no，也可用 `--polygons`）沿轮廓以尖角打开不是矩形的区域和斜向走线；`convert` 把它们写成 G 代码或 HP-GL，`check` 会说明无法检查它们的比例。 如果 `check` 什么都没发现、但图层的一部分未能检查（无法成为开口的图形、读取器错误、可能被截断或单位不同的文件、没有任何开口），同样视为无法定论并以 2 结束：这不算通过。`inconclusive_exit_zero = yes` 可让这样的检查以 0 结束，输出仍会说明。
+一个小的设置文件 `stencil.cfg`（`键 = 值`，每行一个，`#` 开始注释）保存值得调整的内容：`lead_in_mm` 和 `lead_out_mm` 是每条轮廓之前的直线引入段和之后的引出段的长度（默认 0.3 mm，范围 0 到 5；0 表示不写），`laser_wait_s` 是激光点亮后的等待（默认 0，最长 60）。`eh3d-stencilcam config` 会打印带有所有默认值的文件（`examples/stencil.cfg` 就是该文件），`--config FILE` 读取文件；`--lead-in MM`、`--lead-out MM` 和 `--laser-wait 秒数` 在命令行给出同样的设置并优先于文件。未知的键、重复的键或超出范围的值会报错并指出其行号。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-stencilcam help`）。固定的限制是代码中的具名常量，并有测试覆盖。`lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm`（对应选项 `--lead-in-round`、`--lead-out-round`、`--lead-in-rect` 和 `--lead-out-rect`）分别给出圆形开口和矩形开口的引入段和引出段；它们在文件中以注释形式给出，未给出时使用通用的 `lead_in_mm` 和 `lead_out_mm`。 `min_web_mm`（对应 `--min-web`）是两个开口之间不会被警告的最窄桥宽（默认 0.1 mm，范围 0 至 5；0 表示不警告）。 `min_aspect` 和 `min_area`（对应 `--min-aspect` 和 `--min-area`）是开口无法释放锡膏的比值下限（默认 1.5 和 0.66）；`region_fit_percent`（对应 `--region-fit`，默认 0，最大 20）会把几乎填满其外接矩形的区域（如切角焊盘）按该矩形开口。`--crib FILE.csv --crib-laser NAME` 从工具库导出的 CSV 中的激光工具取切缝宽度。未通过的检查以代码 1 结束，所问内容有误（未知的命令、选项或设置，无意义的值，或缺少的内容）以代码 2 结束。 `compose_layers`（yes）、`step_repeat_max_commands`（1000000）、`compose_max_items`（1000000）和 `compose_max_cuts`（100000）说明在生成开口之前如何合成图层；当 `compose_layers = no` 或超过上限时，未绘出的内容会记为说明。 `unite_flash_shapes`（yes）在缩小之前把宏的一次闪光中的图形合并为一个开口。 `polygon_openings`（no，也可用 `--polygons`）沿轮廓以尖角打开不是矩形的区域和斜向走线；`convert` 把它们写成 G 代码或 HP-GL，`check` 会说明无法检查它们的比例。 如果 `check` 什么都没发现、但图层的一部分未能检查（无法成为开口的图形、读取器错误、可能被截断或单位不同的文件、没有任何开口），同样视为无法定论并以 1 结束：这不算通过。`inconclusive_exit_zero = yes` 可让这样的检查以 0 结束，输出仍会说明。
 
 **服务器模式。** `convert --to-server` 会把刚写出的 G 代码（或 HP-GL 绘图）连同切割所用的数值作为工件保存到 EH3D 服务器，`check --json --to-server` 则保存检查结果，供套件中的其他程序在那里找到。 连接使用套件统一的客户端（EH3D-COMMON 的 `eh3d-serverclient`），其键写在设置文件中：`server_address`（`host:port`，为空表示关闭）、`server_token`（只写，从不显示）、`server_machine`、`server_timeout_s`（1 到 120，默认 15）、`server_retries`（0 到 5，默认 2）、`server_mdns`（默认 `off`）和 `server_max_answer_mib`（1 到 256，默认 8）。服务器的拒绝会按其代码以系统语言说明。`eh3d-stencilcam server status --config FILE` 显示设置（令牌显示为 `***`）和服务器的回答。没有地址就不会发送任何内容，本地工作也从不依赖服务器。
 
@@ -267,7 +267,7 @@ EH3D-STENCILCAM/
 │   ├── window_config.rs                         比较窗口与命令的测试：设置、连桥、图纸
 │   ├── reqs.rs                                  需求登记表的测试
 │   ├── shape_open.rs                            宏焊盘、区域和沿轴走线生成开口的测试
-│   ├── ratio_limits.rs                          比值下限、其原因和退出码 2 的测试
+│   ├── ratio_limits.rs                          比值下限、其原因和退出码 1 的测试
 │   ├── crib_kerf.rs                             从工具库 CSV 读取切缝宽度、其限制和损坏表格的测试
 │   ├── sheets.rs                                工具库板材的测试：读取、选项、设置和窗口
 │   ├── dxf_out.rs                               开口图纸的测试：回读，绝不覆盖已有文件

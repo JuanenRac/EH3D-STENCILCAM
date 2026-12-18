@@ -48,7 +48,7 @@ fn a_layer_with_no_opening_writes_no_program_even_forced() {
             let mut args = vec!["convert", l, out.to_str().unwrap(), "--thickness", "0.1"];
             args.extend_from_slice(extra);
             let (code, said, why) = run_full(&args);
-            assert_eq!(code, Some(2), "{name}: {said}{why}");
+            assert_eq!(code, Some(1), "{name}: {said}{why}");
             assert!(why.contains("no opening"), "{name}: {why}");
             assert!(!out.exists(), "{name} was written");
         }
@@ -164,14 +164,14 @@ fn convert_writes_nothing_when_an_opening_will_not_release_the_paste_unless_forc
     let out = dir.join("out.nc");
     let (l, o) = (layer.to_str().unwrap(), out.to_str().unwrap());
     let (c, _, e) = run_full(&["convert", l, o, "--thickness", "0.2", "--kerf", "0"]);
-    assert_eq!(c, Some(2), "a check that did not pass is the code 2");
+    assert_eq!(c, Some(1), "a check that did not pass is the code 1");
     assert!(
         e.contains("will not release the paste") && e.contains("opening 1"),
         "{e}"
     );
     assert!(!out.exists());
     let (c, _, e) = run_full(&["check", l, "--thickness", "0.2"]);
-    assert_eq!(c, Some(2));
+    assert_eq!(c, Some(1));
     assert!(e.contains("1 openings will not release"), "{e}");
     assert_eq!(
         run_full(&[
@@ -236,7 +236,7 @@ fn the_numbers_of_the_command_line_are_checked_before_anything_is_written() {
         let mut args = vec!["convert", l, o];
         args.extend(extra.iter());
         let (c, _, e) = run_full(&args);
-        assert_eq!(c, Some(1), "{extra:?}");
+        assert_eq!(c, Some(2), "{extra:?}");
         assert!(e.contains(word), "{extra:?}: {e}");
     }
     assert!(!out.exists());
@@ -280,10 +280,10 @@ fn a_missing_layer_and_an_output_in_a_missing_folder_name_their_paths() {
     assert!(e.contains("out.nc"), "{e}");
     assert_eq!(
         run_full(&["convert", layer.to_str().unwrap()]).0,
-        Some(1),
+        Some(2),
         "an output file is needed"
     );
-    assert_eq!(run_full(&["check"]).0, Some(1), "a layer is needed");
+    assert_eq!(run_full(&["check"]).0, Some(2), "a layer is needed");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -521,7 +521,7 @@ fn to_server_is_refused_before_any_work_without_a_server_and_outside_convert_and
     let out = dir.join("paste.nc");
     let o = out.to_str().unwrap();
     let (c, _, e) = run_full(&["convert", l, o, "--thickness", "0.1", "--to-server"]);
-    assert_eq!(c, Some(1));
+    assert_eq!(c, Some(2));
     assert!(e.contains("--config"), "{e}");
     assert!(!out.exists(), "nothing was written");
     // a settings file with no server is not a server either
@@ -542,7 +542,7 @@ fn to_server_is_refused_before_any_work_without_a_server_and_outside_convert_and
     assert!(!out.exists());
     // the plain check has nothing to keep
     let (c, _, e) = run_full(&["check", l, "--thickness", "0.1", "--to-server"]);
-    assert_eq!(c, Some(1));
+    assert_eq!(c, Some(2));
     assert!(e.contains("convert and of check --json"), "{e}");
     // and the local mode is as it was
     let (c, o2, e) = run_full(&["convert", l, o, "--thickness", "0.1"]);
@@ -605,7 +605,7 @@ fn the_server_command_shows_the_link_without_the_token_and_what_the_server_answe
     assert_eq!(c, Some(0));
     assert!(o.contains("server mode is off"), "{o}");
     let (c, _, e) = run_full(&["server", "restart"]);
-    assert_eq!(c, Some(1));
+    assert_eq!(c, Some(2));
     assert!(e.contains("unknown"), "{e}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -630,7 +630,7 @@ fn the_keys_of_the_link_are_read_from_stencil_cfg_with_their_ranges_and_given_on
     ] {
         fs::write(&cfg, text).unwrap();
         let (code, _, e) = run_full(&["check", l, "--thickness", "0.1", "--config", c]);
-        assert_eq!(code, Some(1), "{text}");
+        assert_eq!(code, Some(2), "{text}");
         assert!(e.contains(word) && e.contains("line"), "{text}: {e}");
     }
     let _ = fs::remove_dir_all(&dir);
@@ -652,11 +652,11 @@ fn a_check_with_a_part_that_could_not_be_looked_at_is_inconclusive() {
     for layer in [&cut, &empty] {
         let l = layer.to_str().unwrap();
         let (code, out, e) = run_full(&["check", l, "--thickness", "0.1"]);
-        assert_eq!(code, Some(2), "{out}{e}");
+        assert_eq!(code, Some(1), "{out}{e}");
         assert!(e.contains("inconclusive"), "{e}");
         assert!(out.contains("not checked: "), "{out}");
         let (code, out, e) = run_full(&["check", l, "--thickness", "0.1", "--json"]);
-        assert_eq!(code, Some(2), "{out}{e}");
+        assert_eq!(code, Some(1), "{out}{e}");
         assert!(out.starts_with("{\"not_checked\":"), "{out}");
         let (code, out, e) = run_full(&["check", l, "--thickness", "0.1", "--config", c]);
         assert_eq!(code, Some(0), "{out}{e}");
@@ -676,7 +676,7 @@ fn convert_writes_nothing_for_a_layer_that_may_be_cut_short_unless_forced() {
     let (c, _, e) = run_full(&["convert", l, o, "--thickness", "0.1"]);
     assert_eq!(
         c,
-        Some(2),
+        Some(1),
         "a layer that was not read whole is a check that did not pass: {e}"
     );
     assert!(e.contains("--force"), "{e}");

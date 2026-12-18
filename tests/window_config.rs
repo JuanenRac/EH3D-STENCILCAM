@@ -149,7 +149,7 @@ fn a_settings_file_the_command_refuses_is_refused_by_the_window_and_changes_noth
             &dir.path().join("no.nc"),
             &["--config", cfg.to_str().unwrap(), "--force"],
         );
-        assert_eq!(run.status.code(), Some(1), "{text}");
+        assert_eq!(run.status.code(), Some(2), "{text}");
         let mut w = Window::new(Lang::En);
         assert!(w.open(&sample()));
         let fields = w.fields.clone();

@@ -293,7 +293,7 @@ fn damaged_shape_layers_are_read_without_a_panic_and_give_sound_openings() {
 }
 
 #[test]
-fn a_layer_with_a_pad_with_cut_corners_is_refused_with_code_two_unless_the_fit_allows_it() {
+fn a_layer_with_a_pad_with_cut_corners_is_refused_with_code_one_unless_the_fit_allows_it() {
     let dir = std::env::temp_dir().join(format!("eh3d_stencil_shape_{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let layer = dir.join("paste.gtp");
@@ -313,13 +313,13 @@ fn a_layer_with_a_pad_with_cut_corners_is_refused_with_code_two_unless_the_fit_a
         )
     };
     let (code, why) = run(&[]);
-    assert_eq!(code, Some(2), "{why}");
+    assert_eq!(code, Some(1), "{why}");
     assert!(why.contains("is not a rectangle") && !out.exists(), "{why}");
     let (code, why) = run(&["--region-fit", "5"]);
     assert_eq!(code, Some(0), "{why}");
     assert!(why.contains("enclosing rectangle") && out.exists(), "{why}");
     let (code, why) = run(&["--region-fit", "21"]);
-    assert_eq!(code, Some(1), "{why}");
+    assert_eq!(code, Some(2), "{why}");
     let _ = fs::remove_dir_all(&dir);
 }
 

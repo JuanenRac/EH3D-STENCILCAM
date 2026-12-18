@@ -192,7 +192,7 @@ fn the_setting_is_read_from_the_file_and_the_command_line_writes_the_polygons() 
         )
     };
     let (code, why) = run(&[]);
-    assert_eq!(code, Some(2), "{why}");
+    assert_eq!(code, Some(1), "{why}");
     assert!(why.contains("polygon_openings") && !out.exists(), "{why}");
     let (code, why) = run(&["--polygons"]);
     assert_eq!(code, Some(0), "{why}");
@@ -233,7 +233,7 @@ fn the_setting_is_read_from_the_file_and_the_command_line_writes_the_polygons() 
         .unwrap();
     let said =
         String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
-    assert_eq!(o.status.code(), Some(2), "{said}");
+    assert_eq!(o.status.code(), Some(1), "{said}");
     assert!(said.contains("polygon opening"), "{said}");
     let _ = fs::remove_dir_all(&dir);
 }

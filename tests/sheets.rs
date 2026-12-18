@@ -464,7 +464,7 @@ fn the_options_take_the_thickness_the_reduction_and_the_kerf_of_the_sheet() {
     }
     // the file and the name go together, and a sheet that is not in the table is an error
     let (code, _, why) = run(&["check", l, "--sheet", "Steel"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(why.contains("go together"), "{why}");
     let (code, _, why) = run(&["check", l, "--sheet-file", sh, "--sheet", "Nothing"]);
     assert_eq!(code, Some(1));
@@ -475,7 +475,7 @@ fn the_options_take_the_thickness_the_reduction_and_the_kerf_of_the_sheet() {
     // a sheet too thick for this program says which sheet
     fs::write(&sheets, table(&["1,Thick,sheet,,5,0,0.05,0,0"])).unwrap();
     let (code, _, why) = run(&["check", l, "--sheet-file", sh, "--sheet", "Thick"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(why.contains("sheet 'Thick': thickness_mm is 5"), "{why}");
     // a reduction that leaves an opening with no size is a mistake
     fs::write(&sheets, table(&["1,Cut,sheet,,0.1,0.25,0.05,0,0"])).unwrap();
@@ -518,7 +518,7 @@ fn the_command_line_wins_over_the_sheet_and_the_sheet_over_the_settings_file() {
     let (code, _, why) = with(&[]);
     assert_eq!(
         code,
-        Some(2),
+        Some(1),
         "the aspect ratio 5 is below the 6 of the sheet"
     );
     assert!(why.contains("will not release the paste"), "{why}");
@@ -526,12 +526,12 @@ fn the_command_line_wins_over_the_sheet_and_the_sheet_over_the_settings_file() {
     assert_eq!(with(&["--min-aspect", "4"]).0, Some(0));
     // the sheet wins over the settings file
     fs::write(&cfg, "min_aspect = 4\n").unwrap();
-    assert_eq!(with(&["--config", cf]).0, Some(2));
+    assert_eq!(with(&["--config", cf]).0, Some(1));
     assert_eq!(with(&["--config", cf, "--min-aspect", "4"]).0, Some(0));
     // a sheet that gives no limit leaves the one of the settings file
     fs::write(&sheets, table(&["1,Strict,sheet,,0.1,0,0.08,0,0"])).unwrap();
     fs::write(&cfg, "min_aspect = 6\n").unwrap();
-    assert_eq!(with(&["--config", cf]).0, Some(2));
+    assert_eq!(with(&["--config", cf]).0, Some(1));
     assert_eq!(with(&[]).0, Some(0));
     // a limit this program does not take is a mistake that names the sheet
     fs::write(&sheets, table(&["1,Strict,sheet,,0.1,0,0.08,0,3"])).unwrap();
@@ -585,7 +585,7 @@ fn the_settings_file_chooses_the_sheet_and_the_options_choose_over_it() {
     // only one of the two keys is not enough
     fs::write(&cfg, format!("sheet_file = {sh}\n")).unwrap();
     let (code, _, why) = run(&["check", l, "--config", cf]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(why.contains("go together"), "{why}");
     // check --json keeps the standard output as the JSON alone
     fs::write(&cfg, format!("sheet_file = {sh}\nsheet_name = Mylar 0.1\n")).unwrap();

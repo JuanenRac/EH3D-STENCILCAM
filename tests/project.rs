@@ -160,7 +160,7 @@ fn one_layer_converted_again_keeps_the_stencils_of_the_others_while_the_job_is_t
     assert_eq!(state.results, ["stencil-bottom.nc", "stencil-top.nc"]);
     write_job(&path, OTHER);
     let stale = run(&path, &["info"]);
-    assert_eq!(stale.status.code(), Some(2));
+    assert_eq!(stale.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&stale.stdout).contains("OUT OF DATE"));
     // making one again drops the stencils of the older job
     assert!(run(&path, &["convert", "--layer", "top.gtp", "--force"])

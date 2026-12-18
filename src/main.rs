@@ -39,7 +39,7 @@ const HELP: &str = "eh3d-stencilcam: solder paste stencils from the paste layer 
   eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
                   [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
                   [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--force] [--create | --overwrite]
-  eh3d-stencilcam project info FILE.eh3d            the paste layers of the job of a project, the stencils kept in it and whether they are out of date (then it ends with 2)
+  eh3d-stencilcam project info FILE.eh3d            the paste layers of the job of a project, the stencils kept in it and whether they are out of date (then it ends with 1)
   eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]   a stencil for each paste layer of the job (or the one named), kept in the branch stencilcam/ of the project
   eh3d-stencilcam config                            every setting with its default, as a file (stencil.cfg)
   eh3d-stencilcam server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of stencil.cfg) and what the server answers
@@ -67,9 +67,9 @@ A file ending in .dxf is a drawing: its circles are round openings and its close
 OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
 area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, or when the reader doubts that the layer is whole or in these units (it may be cut short), unless --force is given. --mirror is for the stencil of the bottom side.
 
-Exit codes: 0 done; 1 a mistake in what was asked or a file that cannot be read or written; 2 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0).";
+Exit codes: 0 done; 1 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0) or a file that cannot be read or written; 2 a mistake in what was asked (an unknown command, option or setting, a value that does not make sense or something a command needs that is missing).";
 
-/// The mark in front of an error that is a check that did not pass (the exit code is 2) and not a mistake in what was asked (the exit code is 1).
+/// The mark in front of an error that is a check that did not pass; it ends with 1 like a failure of the work, and not with 2 like a wrong use of the command line.
 const NOT_PASSED: char = '\u{1}';
 
 fn not_passed(text: String) -> String {
@@ -925,12 +925,33 @@ fn main() -> ExitCode {
         Err(e) => match e.strip_prefix(NOT_PASSED) {
             Some(text) => {
                 eprintln!("error: {text}");
-                ExitCode::from(2)
+                ExitCode::from(1)
             }
             None => {
                 eprintln!("error: {e}");
-                ExitCode::from(1)
+                ExitCode::from(if is_usage(&e) { 2 } else { 1 })
             }
         },
     }
+}
+
+/// Whether an error is a wrong use of the command line (an unknown command, option or setting, a value that does not make sense or something a command needs that
+/// is missing), which ends with 2; every other error is a failure of the work (a file that cannot be read or written), which ends with 1 like a check that did not pass.
+fn is_usage(message: &str) -> bool {
+    const USAGE: [&str; 13] = [
+        "unknown ",
+        "(see help)",
+        "unexpected argument",
+        " needs ",
+        "is not a number",
+        "is not a material",
+        "is an option of",
+        "go together",
+        ": line ",
+        " must be ",
+        "is not a setting",
+        "has no value",
+        "is given twice",
+    ];
+    USAGE.iter().any(|m| message.contains(m))
 }

@@ -125,7 +125,7 @@ fn the_sample_shows_the_opening_that_will_not_release_the_paste() {
         .current_dir(root())
         .output()
         .expect("the program runs");
-    // the sample has a very small opening on purpose: check says so and the exit code 2 (a check that did not pass) stops a flow
-    assert_eq!(out.status.code(), Some(2));
+    // the sample has a very small opening on purpose: check says so and the exit code 1 (a check that did not pass) stops a flow
+    assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stdout).contains("aspect ratio"));
 }
