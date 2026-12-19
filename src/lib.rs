@@ -9,7 +9,8 @@
 //! The pads of a paste layer become openings; each opening is shrunk, rounded and compensated for the kerf of the laser; the ratios that decide whether the paste
 //! comes out of an opening are checked; and the closed paths are written as G-code for a laser or as HP-GL for a plotter.
 
-pub mod browse;
+// the zoom and pan of a drawing, the list of files and the command line of the window: one copy in EH3D-COMMON
+pub use eh3d_gui_kit::{browse, shot, viewport};
 pub mod config;
 pub mod crib;
 pub mod dxf_in;
@@ -24,8 +25,6 @@ pub mod output;
 pub mod polygon;
 pub mod profile;
 pub mod server;
-pub mod shot;
 pub mod sim;
 mod unite;
-pub mod viewport;
 pub mod window;
