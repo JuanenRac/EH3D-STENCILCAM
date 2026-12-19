@@ -6,12 +6,12 @@ EH3D-STENCILCAM is a working program on a computer: a library (`eh3d_stencilcam`
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 61 requirements: 54 implemented, 5 prototype, 2 planned and 0 validated. By progress: 54 done, 5 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 62 requirements: 54 implemented, 6 prototype, 2 planned and 0 validated. By progress: 54 done, 6 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 
 * Whether the corner radius and the other starting points of the materials should also be read from the tool crib of the suite (the thickness, the reduction, the kerf and the ratio limits of a sheet are read from it when a sheet is chosen).
-* Whether an opening may follow a polygon or a track at an angle instead of being a circle, a rectangle or an obround.
+* Whether the ratios of the paste of an opening that follows a polygon or a track at an angle (`polygon_openings`) should be measured with its area and its perimeter, and how the window should show it.
 * Whether a steel sheet needs a cutting step by step in several passes.
 
 ## What it needs from other repositories

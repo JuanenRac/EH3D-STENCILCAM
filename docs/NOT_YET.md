@@ -4,7 +4,7 @@ Good ideas that are not in the current version. Writing them here keeps anybody 
 
 | Idea | Why not yet | Revisit when |
 |---|---|---|
-| Openings that follow a polygon or a track at an angle | An opening is a rectangle, a circle or an obround; a region of another shape is a note, or its enclosing rectangle when `region_fit_percent` allows it | the cut paths can follow any closed outline |
+| Openings that follow a polygon or a track at an angle in the window, in the drawing and in the check of the ratios | `polygon_openings` writes them to G-code and HP-GL, but the window says it leaves them out, the drawing holds only circles and rectangles and `check` cannot judge their ratios | the reader of drawings takes polylines and the ratios use the area and the perimeter |
 | Obround openings in the drawing that is written | The drawing holds circles and rectangles, the same entities the reader of drawings takes; an obround opening is refused, or left out with `--force` | the reader of drawings takes slots or polylines with arcs |
 | Openings that follow any joined outline | A joined pad is opened only when it is a rectangle, a rounded rectangle, an obround or a circle along the axes; another outline (an L, a chamfered pad, a rounded pad at an angle) is a note | the paths can follow a general outline and its offsets are checked |
 | The drawing in the older version 12 of the format | The light polyline that the reader takes belongs to version 13 and later, so the drawing is written as version 14 | the reader takes the older polyline of version 12 |

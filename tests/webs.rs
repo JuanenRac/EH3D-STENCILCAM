@@ -363,7 +363,7 @@ fn the_limit_of_the_web_can_be_raised_or_switched_off_and_convert_is_never_stopp
     assert_eq!(code, Some(0), "{err}");
     assert!(err.contains("may break") && nc.exists());
     let (code, _, err) = run(&["check", &l, "--min-web", "6"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--min-web") && err.contains("0 to 5"), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -436,12 +436,12 @@ fn check_json_prints_one_object_and_only_check_takes_it() {
     );
     let nc = dir.join("out.nc");
     let (code, _, err) = run(&["convert", &l, nc.to_str().unwrap(), "--json"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--json is an option of check"), "{err}");
     assert!(!nc.exists());
     // a thick sheet makes the openings weak: the exit code says it and the object lists them
     let (code, out, _) = run(&["check", &l, "--shrink", "0", "--thickness", "0.5", "--json"]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(1));
     assert!(out.contains("\"weak\":[{\"opening\":1"), "{out}");
     let _ = fs::remove_dir_all(&dir);
 }

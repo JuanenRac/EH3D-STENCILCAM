@@ -253,7 +253,7 @@ fn the_command_line_takes_the_kerf_from_the_crib_and_never_from_both_places() {
     assert_eq!(cuts(&fa), cuts(&fb));
     assert_ne!(cuts(&fa), cuts(&fd));
     let (code, why) = run(&["check", l, "--crib", c]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(why.contains("go together"), "{why}");
     let (code, why) = run(&[
         "check",

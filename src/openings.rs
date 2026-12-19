@@ -72,6 +72,9 @@ pub struct ShapeRules {
     pub unite_flash_shapes: bool,
     /// How the layer is turned into shapes before the openings are made: step and repeat, clear polarity, block apertures and apertures that are not one solid shape.
     pub compose: Compose,
+    /// Whether a region that is not a rectangle and a track at an angle become openings that follow their outline (see `crate::polygon`) instead of a note (no by default:
+    /// a polygon is cut as drawn, with sharp corners, and only the ratios of the openings along the axes are checked).
+    pub polygon_openings: bool,
 }
 
 /// The most that `region_fit_percent` may be.
@@ -83,6 +86,7 @@ impl Default for ShapeRules {
             region_fit_percent: 0.0,
             unite_flash_shapes: true,
             compose: Compose::default(),
+            polygon_openings: false,
         }
     }
 }
@@ -107,9 +111,16 @@ impl ShapeRules {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Shaped {
     pub openings: Vec<Opening>,
+    /// The outlines of the openings that follow a polygon or a track at an angle (only with `polygon_openings`).
+    pub polygons: Vec<crate::polygon::Ring>,
     pub notes: Vec<String>,
     pub approximated: Vec<String>,
 }
+
+/// What the reason of a track at an angle says, so that the rules that open polygons know it.
+const ANGLED_TRACK: &str = "a track at an angle";
+/// What the reason of a region that is not a rectangle says, so that the rules that open polygons know it.
+const NOT_A_RECTANGLE: &str = "is not a rectangle (it fills";
 
 /// The distance, in mm, under which two coordinates are the same line.
 const AXIS_EPS_MM: f64 = 1e-6;
@@ -160,7 +171,7 @@ fn stroke_opening(x0: f64, y0: f64, x1: f64, y1: f64, w: f64) -> Result<Opening,
             form: Form::Obround,
         })
     } else {
-        Err(format!("a track at an angle, from ({x0:.3}, {y0:.3}) to ({x1:.3}, {y1:.3}), cannot be an opening: only tracks along the axes can"))
+        Err(format!("a track at an angle, from ({x0:.3}, {y0:.3}) to ({x1:.3}, {y1:.3}), cannot be an opening: only tracks along the axes can; polygon_openings opens it along its outline"))
     }
 }
 
@@ -282,6 +293,7 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
         notes.push(image_note(crate::layer::language()).to_string());
     }
     let (mut reasons, mut approximated) = (Vec::new(), 0usize);
+    let mut polygons = Vec::new();
     for shape in &scene.shapes {
         match *shape {
             Shape::Disc { x, y, r } => out.push(Opening {
@@ -307,12 +319,24 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
             }),
             Shape::Stroke { x0, y0, x1, y1, w } => match stroke_opening(x0, y0, x1, y1, w) {
                 Ok(o) => out.push(o),
+                Err(why) if rules.polygon_openings && why.contains(ANGLED_TRACK) => {
+                    match crate::polygon::track_ring((x0, y0), (x1, y1), w, arc_tolerance_mm) {
+                        Ok(ring) => polygons.push(ring),
+                        Err(why) => reasons.push(why),
+                    }
+                }
                 Err(why) => reasons.push(why),
             },
             Shape::Region { ref pts } => match region_opening(pts, rules, &united.pads) {
                 Ok((o, approx)) => {
                     approximated += usize::from(approx);
                     out.push(o);
+                }
+                Err(why) if rules.polygon_openings && why.contains(NOT_A_RECTANGLE) => {
+                    match crate::polygon::region_ring(pts) {
+                        Ok(ring) => polygons.push(ring),
+                        Err(why) => reasons.push(why),
+                    }
                 }
                 Err(why) => reasons.push(why),
             },
@@ -343,6 +367,7 @@ pub fn from_gerber_rules(file: &GerberFile, arc_tolerance_mm: f64, rules: &Shape
     out.retain(|o| o.w > 0.0 && o.h > 0.0);
     Shaped {
         openings: out,
+        polygons,
         notes,
         approximated,
     }

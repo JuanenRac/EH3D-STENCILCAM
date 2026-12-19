@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 //! The limits under which an opening does not release the paste are settings (`min_aspect` and `min_area`), each reason names the ratio, its limit and the thickest sheet that would do,
-//! and a check that did not pass ends with the code 2.
+//! and a check that did not pass ends with the code 1.
 
 use eh3d_stencilcam::config::{self, Settings};
 use eh3d_stencilcam::openings::{
@@ -195,7 +195,7 @@ const PADS: &str =
     "%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,0.5X0.5*%\nD10*\nX20000Y20000D03*\nX80000Y20000D03*\nM02*\n";
 
 #[test]
-fn a_check_that_did_not_pass_ends_with_code_two_and_the_limits_can_be_moved() {
+fn a_check_that_did_not_pass_ends_with_code_one_and_the_limits_can_be_moved() {
     let dir = std::env::temp_dir().join(format!("eh3d_stencil_limits_{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let layer = dir.join("paste.gtp");
@@ -209,13 +209,13 @@ fn a_check_that_did_not_pass_ends_with_code_two_and_the_limits_can_be_moved() {
         "{out}"
     );
     let (code, out, _) = run(&["check", l, "--thickness", "0.12", "--min-aspect", "4"]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(1));
     assert!(
         out.contains("aspect ratio 3.75 is below 4;") && out.contains("(at least 4)"),
         "{out}"
     );
     let (code, out, _) = run(&["check", l, "--thickness", "0.12", "--min-area", "1"]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(1));
     assert!(out.contains("area ratio 0.94 is below 1;"), "{out}");
     // the file moves the limit and the option wins over the file
     let cfg = dir.join("stencil.cfg");
@@ -223,7 +223,7 @@ fn a_check_that_did_not_pass_ends_with_code_two_and_the_limits_can_be_moved() {
     let c = cfg.to_str().unwrap();
     assert_eq!(
         run(&["check", l, "--thickness", "0.12", "--config", c]).0,
-        Some(2)
+        Some(1)
     );
     assert_eq!(
         run(&[
@@ -243,7 +243,7 @@ fn a_check_that_did_not_pass_ends_with_code_two_and_the_limits_can_be_moved() {
     let out_file = dir.join("out.nc");
     let o = out_file.to_str().unwrap();
     let (code, _, err) = run(&["convert", l, o, "--thickness", "0.12", "--min-aspect", "4"]);
-    assert_eq!(code, Some(2), "{err}");
+    assert_eq!(code, Some(1), "{err}");
     assert!(!out_file.exists());
     assert_eq!(
         run(&[
@@ -259,14 +259,14 @@ fn a_check_that_did_not_pass_ends_with_code_two_and_the_limits_can_be_moved() {
         .0,
         Some(0)
     );
-    // a limit outside its range is a mistake in what was asked (1), not a failed check
+    // a limit outside its range is a mistake in what was asked (2), not a failed check
     let (code, _, err) = run(&["check", l, "--min-aspect", "11"]);
-    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(code, Some(2), "{err}");
     assert!(
         err.contains("--min-aspect '11' must be a number from 0.5 to 10"),
         "{err}"
     );
-    assert_eq!(run(&["check", l, "--min-area", "0"]).0, Some(1));
+    assert_eq!(run(&["check", l, "--min-area", "0"]).0, Some(2));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -285,7 +285,7 @@ fn the_json_of_check_still_ends_with_code_two_when_an_opening_is_weak() {
         "4",
         "--json",
     ]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(1));
     assert!(out.contains("\"weak\":[{\"opening\":1"), "{out}");
     let _ = fs::remove_dir_all(&dir);
 }

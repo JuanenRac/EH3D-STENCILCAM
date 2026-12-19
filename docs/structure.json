@@ -210,6 +210,19 @@
           }
         },
         {
+          "name": "polygon.rs",
+          "desc": {
+            "en": "openings that follow a polygon or a track at an angle",
+            "es": "aperturas que siguen un polígono o una pista en ángulo",
+            "de": "Öffnungen, die einem Polygon oder einer schrägen Leiterbahn folgen",
+            "fr": "ouvertures qui suivent un polygone ou une piste en biais",
+            "it": "aperture che seguono un poligono o una pista inclinata",
+            "ja": "多角形や斜めのトラックに沿う開口",
+            "zh": "沿多边形或斜向走线的开口",
+            "pt": "aberturas que seguem um polígono ou uma pista em ângulo"
+          }
+        },
+        {
           "name": "profile.rs",
           "desc": {
             "en": "a part of the logic",
@@ -479,14 +492,14 @@
         {
           "name": "ratio_limits.rs",
           "desc": {
-            "en": "tests of the ratio limits, their reasons and the exit code 2",
-            "es": "pruebas de los límites de relación, sus motivos y el código de salida 2",
-            "de": "Tests der Verhältnisgrenzen, ihrer Begründungen und des Exit-Codes 2",
-            "fr": "tests des limites de rapport, de leurs raisons et du code de sortie 2",
-            "it": "test dei limiti di rapporto, dei loro motivi e del codice di uscita 2",
-            "ja": "比率の下限、その理由、終了コード 2 のテスト",
-            "zh": "比值下限、其原因和退出码 2 的测试",
-            "pt": "testes dos limites de rácio, dos seus motivos e do código de saída 2"
+            "en": "tests of the ratio limits, their reasons and the exit code 1",
+            "es": "pruebas de los límites de relación, sus motivos y el código de salida 1",
+            "de": "Tests der Verhältnisgrenzen, ihrer Begründungen und des Exit-Codes 1",
+            "fr": "tests des limites de rapport, de leurs raisons et du code de sortie 1",
+            "it": "test dei limiti di rapporto, dei loro motivi e del codice di uscita 1",
+            "ja": "比率の下限、その理由、終了コード 1 のテスト",
+            "zh": "比值下限、其原因和退出码 1 的测试",
+            "pt": "testes dos limites de rácio, dos seus motivos e do código de saída 1"
           }
         },
         {

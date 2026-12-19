@@ -39,7 +39,7 @@ const HELP: &str = "eh3d-stencilcam: solder paste stencils from the paste layer 
   eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
                   [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
                   [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--force] [--create | --overwrite]
-  eh3d-stencilcam project info FILE.eh3d            the paste layers of the job of a project, the stencils kept in it and whether they are out of date (then it ends with 2)
+  eh3d-stencilcam project info FILE.eh3d            the paste layers of the job of a project, the stencils kept in it and whether they are out of date (then it ends with 1)
   eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]   a stencil for each paste layer of the job (or the one named), kept in the branch stencilcam/ of the project
   eh3d-stencilcam config                            every setting with its default, as a file (stencil.cfg)
   eh3d-stencilcam server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of stencil.cfg) and what the server answers
@@ -59,7 +59,7 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 --rapid MM_MIN (0 by default: no estimate; otherwise 100 to 100000) is the speed of the moves with the laser off: convert then prints the estimated time of the G-code job.
 --origin X,Y moves the stencil so that the lower-left corner of its openings is at X,Y (the coordinates of the board are used as they are when it is not given). --bed WIDTH,HEIGHT refuses to write when the head would leave the bed 0..WIDTH by 0..HEIGHT: a point of a contour and, in G-code, the start of a lead-in or the end of a lead-out.
 --config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero); the options win over the file.
---min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note.
+--min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note. --polygons (or polygon_openings = yes) also opens a region that is not a rectangle and a track at an angle along their outline, with sharp corners (convert only writes G-code or HP-GL then; check cannot look at their ratios and says so).
 --min-web MM (0.1 by default, 0 to 5; 0 gives no warning) warns, in check and in convert, of two openings whose web (the sheet that stays between them) is narrower, or that touch or overlap; it never stops convert. Two openings of the same form, size and place are one hole: the second is left out, with a note on the standard error. check prints how many openings there are of each form and the paste they hold; check --json prints that and the rest of the result as one JSON object.
 --feed MM_MIN (1 to 30000, 600 by default) is the speed of the cut, --smax N (1 to 100000, 1000 by default) the top of the laser power scale and --passes N (1 to 10, 1 by default) how many times every contour is cut, all the contours once before the next pass.
 A file ending in .dxf is a drawing: its circles are round openings and its closed rectangles with the sides along the axes are rectangular ones (the unit of the drawing is read); any other entity is a note and, as for a layer, convert refuses to write unless --force is given.
@@ -67,9 +67,9 @@ A file ending in .dxf is a drawing: its circles are round openings and its close
 OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
 area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, or when the reader doubts that the layer is whole or in these units (it may be cut short), unless --force is given. --mirror is for the stencil of the bottom side.
 
-Exit codes: 0 done; 1 a mistake in what was asked or a file that cannot be read or written; 2 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0).";
+Exit codes: 0 done; 1 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0) or a file that cannot be read or written; 2 a mistake in what was asked (an unknown command, option or setting, a value that does not make sense or something a command needs that is missing).";
 
-/// The mark in front of an error that is a check that did not pass (the exit code is 2) and not a mistake in what was asked (the exit code is 1).
+/// The mark in front of an error that is a check that did not pass; it ends with 1 like a failure of the work, and not with 2 like a wrong use of the command line.
 const NOT_PASSED: char = '\u{1}';
 
 fn not_passed(text: String) -> String {
@@ -322,6 +322,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             None => base.min_area,
         },
     };
+    let polygons_flag = switch(&mut args, "--polygons");
     let rules = openings::ShapeRules {
         region_fit_percent: match flag(&mut args, "--region-fit")? {
             Some(v) => config::parse_region_fit("--region-fit", &v)?,
@@ -329,6 +330,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         },
         unite_flash_shapes: settings.unite_flash_shapes,
         compose: settings.compose(),
+        polygon_openings: settings.polygon_openings | polygons_flag,
     };
     let json = switch(&mut args, "--json");
     let to_server = switch(&mut args, "--to-server");
@@ -433,6 +435,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let drawing = is_drawing(&layer);
     // whether the reader doubts that the shapes are the whole layer, or that they have this size
     let mut doubted = false;
+    let mut polygons: Vec<eh3d_stencilcam::polygon::Ring> = Vec::new();
     let (mut openings, mut notes, reader_notes, reader_errors) = if drawing {
         let text = String::from_utf8_lossy(&bytes);
         let (o, n) = from_dxf(&text).map_err(|e| format!("{layer}: {e}"))?;
@@ -443,6 +446,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         let shaped = from_gerber_rules(&reading.file, arc_tolerance, &rules);
         let mut shown = reading.shown;
         shown.extend(shaped.approximated);
+        polygons = shaped.polygons;
         (shaped.openings, shaped.notes, shown, reading.errors)
     };
     // the same hole twice is cut once: the second burns the edge of the first
@@ -452,7 +456,21 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         eprintln!("note: {duplicates_removed} opening(s) repeat another one (same form, size and place) and are left out");
     }
     if mirror {
-        openings = mirrored(&openings);
+        if polygons.is_empty() {
+            openings = mirrored(&openings);
+        } else {
+            // the polygons turn about the same line as the openings: the middle of the box of everything
+            let (mut lo, mut hi) = eh3d_stencilcam::polygon::x_extent(&polygons)
+                .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
+            for o in &openings {
+                lo = lo.min(o.x - o.w / 2.0);
+                hi = hi.max(o.x + o.w / 2.0);
+            }
+            for o in &mut openings {
+                o.x = lo + hi - o.x;
+            }
+            polygons = eh3d_stencilcam::polygon::mirrored(&polygons, lo, hi);
+        }
     }
     for n in &notes {
         eprintln!("note: {n}");
@@ -520,7 +538,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     if doubted {
         unchecked.push("the layer file may be cut short or be in other units".to_string());
     }
-    if openings.is_empty() {
+    if !polygons.is_empty() {
+        unchecked.push(format!(
+            "{} polygon opening(s) have no check of the ratios of the paste",
+            polygons.len()
+        ));
+    }
+    if openings.is_empty() && polygons.is_empty() {
         unchecked.push("there is no opening to check".to_string());
     }
     let unsure = || {
@@ -622,7 +646,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "convert" => {
             let out = args.get(1).ok_or("convert needs an output file")?;
             // a program with no opening cuts nothing: it is not written, with --force either
-            if openings.is_empty() {
+            if openings.is_empty() && polygons.is_empty() {
                 return Err(not_passed(
                     eh3d_stencilcam::lang::Msg::NoOpeningRefused
                         .tr(eh3d_stencilcam::lang::Lang::from_env())
@@ -633,6 +657,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Err(not_passed(format!("{} openings will not release the paste (run check to see them, or --force):\n{}", problems.len(), problems.iter().map(|(_, m)| m.as_str()).collect::<Vec<_>>().join("\n"))));
             }
             if is_drawing(out) {
+                if !polygons.is_empty() {
+                    return Err(format!(
+                        "{} polygon opening(s) are not in a drawing (it holds circles and rectangles): write G-code or HP-GL",
+                        polygons.len()
+                    ));
+                }
                 if origin.is_some() || bed.is_some() {
                     return Err("--origin and --bed are options of the G-code and HP-GL outputs, not of a drawing".into());
                 }
@@ -657,10 +687,16 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Err("--create and --overwrite are options of a DXF output".into());
             }
             let mut once = paths(&openings, &p)?;
+            let mut once_forms = forms(&openings);
+            // the outlines of the polygons come after the openings; a lead-in follows them like the one of a rectangle
+            once.extend(eh3d_stencilcam::polygon::paths(&polygons, &p)?);
+            once_forms.extend(std::iter::repeat_n(
+                openings::Form::Rectangle,
+                polygons.len(),
+            ));
             if let Some(o) = origin {
                 move_to_origin(&mut once, o);
             }
-            let once_forms = forms(&openings);
             let is_plot = out.to_ascii_lowercase().ends_with(".plt");
             if let Some(b) = bed {
                 // a plot has no leads
@@ -889,12 +925,33 @@ fn main() -> ExitCode {
         Err(e) => match e.strip_prefix(NOT_PASSED) {
             Some(text) => {
                 eprintln!("error: {text}");
-                ExitCode::from(2)
+                ExitCode::from(1)
             }
             None => {
                 eprintln!("error: {e}");
-                ExitCode::from(1)
+                ExitCode::from(if is_usage(&e) { 2 } else { 1 })
             }
         },
     }
+}
+
+/// Whether an error is a wrong use of the command line (an unknown command, option or setting, a value that does not make sense or something a command needs that
+/// is missing), which ends with 2; every other error is a failure of the work (a file that cannot be read or written), which ends with 1 like a check that did not pass.
+fn is_usage(message: &str) -> bool {
+    const USAGE: [&str; 13] = [
+        "unknown ",
+        "(see help)",
+        "unexpected argument",
+        " needs ",
+        "is not a number",
+        "is not a material",
+        "is an option of",
+        "go together",
+        ": line ",
+        " must be ",
+        "is not a setting",
+        "has no value",
+        "is given twice",
+    ];
+    USAGE.iter().any(|m| message.contains(m))
 }
