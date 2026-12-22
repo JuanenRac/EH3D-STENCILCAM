@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-stencilcam`) con 366 pruebas que se ejecutan en un ordenador: convierte los pads de una capa de pasta en aperturas de plantilla (reducidas, redondeadas, compensadas por el kerf del láser y comprobadas para la salida de la pasta) y las escribe como G-code o HP-GL. Tiene una ventana (se compila con `--features gui`) que abre una capa de pasta y dibuja los pads y las trayectorias de corte, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
+**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-stencilcam`) con 371 pruebas que se ejecutan en un ordenador: convierte los pads de una capa de pasta en aperturas de plantilla (reducidas, redondeadas, compensadas por el kerf del láser y comprobadas para la salida de la pasta) y las escribe como G-code o HP-GL. Tiene una ventana (se compila con `--features gui`) que abre una capa de pasta y dibuja los pads y las trayectorias de corte, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versión | `0.2.0` |
 | Madurez | Funcional |
-| Pruebas | 366 |
+| Pruebas | 371 |
 | Pila tecnológica | Rust |
 | En hardware real | No probado: nada de esto se ha ejecutado en una máquina |
 
@@ -52,7 +52,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 |---|---|---|
 | Núcleo | 🟡 | convierte los pads de una capa de pasta en aperturas de plantilla (reducidas, redondeadas, compensadas por el kerf del láser y comprobadas para la salida de la pasta) y las escribe como G-code o HP-GL; probado en un ordenador con entradas normales y dañadas, no con una colección de ficheros reales. |
 | Línea de comandos | 🟡 | `eh3d-stencilcam` ejecuta las mismas funciones que la biblioteca e imprime el resultado; cada error vuelve como mensaje y un código de salida distinto de cero. |
-| Pruebas | 🟡 | 366 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas, y un láser simulado con un enlace que pierde y daña líneas al azar (con semilla), reenvíos, parada segura y reanudación. |
+| Pruebas | 🟡 | 371 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas, y un láser simulado con un enlace que pierde y daña líneas al azar (con semilla), reenvíos, parada segura y reanudación. |
 | Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los ficheros recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
 | Ventana | 🟠 | Escrita (egui, `--features gui`): abrir o soltar una capa de pasta, elegir el material, editar los parámetros, ver los pads y las trayectorias de corte (en rojo las aperturas que no soltarán la pasta), zoom y desplazamiento, exportar; su lógica está probada, pero todavía no se ha compilado ni visto en una pantalla. |
 | Hardware real | 🔴 | No probado: nada de esto se ha ejecutado en una máquina. |
@@ -100,6 +100,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 * **Sin código unsafe:** `#![forbid(unsafe_code)]` en la biblioteca y el programa.
 * **El G-code lleva la cabecera estándar y un orden más rápido:** el fichero empieza con líneas de comentario del generador, las unidades y la capa con su SHA-256, un rectángulo de esquinas vivas no tiene puntos repetidos y el orden de los cortes se halla con una rejilla, de modo que cien mil aperturas se ordenan en un momento.
 * **Una espera tras encender el láser:** `--laser-wait SEGUNDOS` escribe una espera `G4` después de cada `M3` para que el láser esté a su potencia antes de mover el cabezal (0 por defecto: sin espera); las pruebas vuelven a leer el G-code con el lector de la suite y no encuentran ningún aviso ni ningún corte con el láser apagado. `--rapid MM_MIN` (o `rapid_mm_min` en `stencil.cfg`, de 100 a 100000, 0 por defecto: sin estimación) es la velocidad de los movimientos con el láser apagado: `convert` imprime entonces el tiempo estimado del trabajo en G-code (corte, espera del láser y desplazamientos; no cuenta la aceleración de la máquina).
+* **El material y sus cifras:** `--material mylar|kapton|steel` elige el perfil y `--thickness MM`, `--shrink PERCENT`, `--radius MM` y `--kerf MM` sustituyen una de sus cifras; `--mirror` hace la plantilla de la cara inferior.
 * **Colocar la plantilla en la lámina:** `--origin X,Y` lleva la esquina inferior izquierda de las aberturas a X,Y y `--bed ANCHO,ALTO` se niega a escribir cuando el cabezal saldría de la mesa, con un punto de un contorno o, en G-code, con el inicio de una entrada o el final de una salida; sin ellas se usan las coordenadas de la placa tal cual. La ventana escribe el programa que escribe `convert` con los mismos valores: tiene entre sus parámetros las entradas y salidas del corte (también por forma), la espera del láser, las pasadas, el origen y la mesa, y deja fuera una abertura repetida en el mismo sitio.
 * **Un tramo recto de entrada y de salida en cada corte:** el G-code puede entrar en cada contorno por una recta tangente a su primer segmento y salir por la prolongación del último (0,3 mm cada uno por defecto, `--lead-in MM`, `--lead-out MM` o `lead_in_mm` y `lead_out_mm` en `stencil.cfg`; 0 no escribe ninguno y el programa es el que se escribe sin tramos). El láser sigue apagado mientras el cabezal viaja al inicio de la entrada, se enciende allí (y espera, si se pide) y se apaga al final de la salida. Los contornos son convexos y van en sentido antihorario, así que ambos tramos quedan fuera de la apertura, sobre la lámina que se conserva; en HP-GL no se escribe ningún tramo.
 * **Entradas y salidas por forma:** una apertura redonda y una rectangular pueden tener su propia entrada y salida (`--lead-in-round MM`, `--lead-out-round MM`, `--lead-in-rect MM`, `--lead-out-rect MM` o `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm` en `stencil.cfg`, de 0 a 5 mm); la que no se da es la general `--lead-in` o `--lead-out`, y una apertura oblonga usa siempre las generales. La estimación del tiempo cuenta las de cada forma. Véase `docs/leads-by-form.md`.
@@ -124,68 +125,17 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 La biblioteca es `eh3d_stencilcam` (`use eh3d_stencilcam::...`); la línea de comandos es `eh3d-stencilcam`. Las órdenes son estas; cada una imprime su resultado por la salida estándar e informa de un error por la salida de errores con un código de salida distinto de cero. No hay acceso a la red.
 
 ```text
-EH3D-STENCILCAM/
-├── src/
-│   ├── cli_args.rs                              los argumentos de la línea de comandos, el mismo fichero en cada utilidad pequeña
-│   ├── config.rs                                el fichero de ajustes: la entrada y la salida de los cortes y la espera del láser
-│   ├── crib.rs                                  el kerf del láser y las láminas, desde las tablas CSV del pañol
-│   ├── dxf_in.rs                                lee un dibujo (DXF): círculos y rectángulos pasan a ser aberturas, lo demás es un aviso
-│   ├── dxf_out.rs                               escribe las aberturas como un dibujo (DXF) de círculos y rectángulos
-│   ├── eh3dfile.rs                              el proyecto .eh3d: entran las capas de pasta del trabajo, las plantillas quedan en su rama
-│   ├── gui.rs                                   la ventana (egui, con la característica gui): dibuja el estado y transmite lo que hace la persona
-│   ├── lang.rs                                  las palabras de la ventana en los ocho idiomas
-│   ├── layer.rs                                 lee una capa desde bytes y muestra lo que dice el lector por su código
-│   ├── lib.rs                                   la biblioteca: lo que usa cada orden
-│   ├── main.rs                                  la línea de comandos
-│   ├── openings.rs                              una parte de la lógica
-│   ├── output.rs                                una parte de la lógica
-│   ├── polygon.rs                               aperturas que siguen un polígono o una pista en ángulo
-│   ├── profile.rs                               una parte de la lógica
-│   ├── sim.rs                                   un láser y un enlace simulados: líneas perdidas, reenvíos, parada segura y reanudación
-│   ├── unite.rs                                 une las formas de un flash de una macro en un solo pad
-│   └── window.rs                                el estado de la ventana sin pantalla: capa, material, parámetros, cortes, exportación y estado
-├── tests/
-│   ├── fuzz.rs                                  pruebas con semilla fija: ficheros dañados, cortes y números raros
-│   ├── dxf.rs                                   pruebas del dibujo DXF, la velocidad, la escala del láser y las pasadas del corte
-│   ├── estimate.rs                              pruebas del tiempo estimado de un trabajo y de la velocidad rápida de los ajustes
-│   ├── lead_forms.rs                            pruebas de la entrada y salida por forma de la apertura y de sus ajustes
-│   ├── leads.rs                                 pruebas de la entrada y la salida rectas de los cortes y del fichero de ajustes
-│   ├── reading.rs                               pruebas de lectura de ficheros: el límite de tamaño, texto que no es UTF-8, avisos por código
-│   ├── readme.rs                                pruebas que ejecutan lo que prometen el README y los scripts run
-│   ├── stencil.rs                               pruebas de la biblioteca y la línea de comandos
-│   ├── strict.rs                                pruebas de la línea de comandos: opciones y palabras que no conoce
-│   ├── atomic_write.rs                          pruebas de la escritura por un fichero temporal que se renombra
-│   ├── window_cli.rs                            pruebas de que una compilación sin la característica gui sigue siendo solo línea de comandos
-│   ├── window_config.rs                         pruebas que comparan la ventana con el comando: ajustes, puentes, dibujo
-│   ├── reqs.rs                                  pruebas del registro de requisitos
-│   ├── shape_open.rs                            pruebas de las aperturas desde pads de macro, regiones y pistas sobre un eje
-│   ├── ratio_limits.rs                          pruebas de los límites de relación, sus motivos y el código de salida 1
-│   ├── crib_kerf.rs                             pruebas del kerf desde el CSV del pañol, sus límites y tablas dañadas
-│   ├── sheets.rs                                pruebas de las láminas del pañol: lector, opciones, ajustes y ventana
-│   ├── dxf_out.rs                               pruebas del dibujo de las aberturas: lectura de vuelta, nunca sobre un fichero
-│   ├── project.rs                               pruebas del proyecto: ramas, desactualizado, línea de comandos, ventana y láminas
-│   └── unite.rs                                 pruebas de los pads de varias formas unidos en una abertura
-├── examples/
-│   ├── paste.gtp                                una muestra para probar el programa
-│   └── paste.dxf                                las mismas almohadillas como dibujo (DXF)
-├── docs/
-│   ├── NOT_YET.md                               buenas ideas fuera de esta versión, con el porqué y el cuándo
-│   ├── REQUIREMENTS.md                          el registro de requisitos: estado, evidencia y la prueba de cada uno
-│   ├── SCOPE.md                                 para qué sirve, qué no hará y qué no decide nunca
-│   ├── STATUS.md                                qué existe, qué falta y qué sigue abierto
-│   ├── leads-by-form.md                         entrada y salida por forma de apertura, con valores calculados
-│   ├── architecture.json                        datos de la imagen de Arquitectura
-│   └── structure.json                           datos de la imagen de Estructura
-├── tools/                                       comprobación del CI y del README y herramientas de imágenes
-├── images/                                      banner y las imágenes de Arquitectura y Estructura del repositorio
-├── .github/                                     flujos de CI y de publicación, plantillas de issues y pull requests
-├── eh3d.project.json                            manifiesto: versión, rol, madurez y comando de compilación
-├── Cargo.toml Cargo.lock                        el workspace y sus dependencias fijadas
-├── rust-toolchain.toml                          la toolchain de Rust fijada
-├── CHANGELOG.md                                 qué cambió en cada versión
-├── AGENTS.md                                    las reglas para quien cambie el repositorio
-├── SECURITY.md SUPPORT.md                       cómo informar de una vulnerabilidad y dónde preguntar
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   cómo contribuir, el código de conducta y la licencia
+eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
+                [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
+                [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--force] [--create | --overwrite] [--to-server]
+eh3d-stencilcam check LAYER.gtp|DRAWING.dxf [--material ...] [--thickness MM] [--shrink PERCENT] [--min-web MM] [--sheet-file SHEETS.csv --sheet NAME] [--min-aspect N] [--min-area N] [--region-fit PERCENT] [--json [--to-server]]
+eh3d-stencilcam project info FILE.eh3d
+eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]
+eh3d-stencilcam config
+eh3d-stencilcam server [status] [--config FILE]
+eh3d-stencilcam [gui] [LAYER.gtp]
+eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
 ```
 
 **El proyecto de la suite.** Un fichero `.eh3d` tiene una rama por programa. `project info FICHERO.eh3d` muestra las capas del trabajo (la rama `manufacturing/`, un paquete `.eh3dproj`) y las plantillas guardadas en el proyecto; `project convert FICHERO.eh3d [--layer NOMBRE] [--plt]` convierte cada capa de pasta del trabajo (o la nombrada) en una plantilla, con las mismas opciones y los mismos rechazos que `convert`, y la guarda solo en la rama `stencilcam/`, con una copia de la capa y el contenido de la rama de la que viene. Si el trabajo cambia después, `project info` avisa de que las plantillas están desactualizadas y termina con 2. En la ventana, un `.eh3d` soltado abre las capas de pasta de su trabajo (la cara de arriba y la de abajo se eligen de una lista) y la plantilla se guarda en el proyecto, y una tabla de láminas (`.csv`, soltada o abierta con su botón) ofrece sus láminas en una lista. Cuando guardar quitaría una firma del proyecto o de su rama, la ventana pregunta antes y no escribe nada si no se acepta. La ventana no escribe sobre un proyecto que otro programa ha guardado desde que se abrió o se guardó en ella, tampoco si se guardó mientras una pregunta esperaba: lo dice y ofrece volver a leer el proyecto (con la misma capa si el trabajo aún la tiene), guardar una copia con otro nombre con la plantilla dentro, o cerrar. La orden `project convert` también lo comprueba: si otro programa guarda el proyecto mientras se hacen las plantillas, no se escribe nada encima.
@@ -212,7 +162,7 @@ Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot 
 
 ## 🧪 Pruebas
 
-El conjunto tiene 366 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
+El conjunto tiene 371 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilación y publicación
 
@@ -249,6 +199,7 @@ EH3D-STENCILCAM/
 │   ├── output.rs                                una parte de la lógica
 │   ├── polygon.rs                               aperturas que siguen un polígono o una pista en ángulo
 │   ├── profile.rs                               una parte de la lógica
+│   ├── server.rs                                el modo servidor: el resultado del programa guardado en el servidor EH3D como artefacto
 │   ├── sim.rs                                   un láser y un enlace simulados: líneas perdidas, reenvíos, parada segura y reanudación
 │   ├── unite.rs                                 une las formas de un flash de una macro en un solo pad
 │   └── window.rs                                el estado de la ventana sin pantalla: capa, material, parámetros, cortes, exportación y estado
@@ -272,10 +223,19 @@ EH3D-STENCILCAM/
 │   ├── sheets.rs                                pruebas de las láminas del pañol: lector, opciones, ajustes y ventana
 │   ├── dxf_out.rs                               pruebas del dibujo de las aberturas: lectura de vuelta, nunca sobre un fichero
 │   ├── project.rs                               pruebas del proyecto: ramas, desactualizado, línea de comandos, ventana y láminas
-│   └── unite.rs                                 pruebas de los pads de varias formas unidos en una abertura
+│   ├── unite.rs                                 pruebas de los pads de varias formas unidos en una abertura
+│   ├── cli.rs                                   pruebas de la línea de comandos: lo que se rechaza, lo que se escribe y los códigos de salida
+│   ├── generated_gcode.rs                       pruebas que leen de vuelta el G-code escrito y lo recorren con rigor
+│   ├── more.rs                                  más pruebas: los materiales, la lectura de una capa y los cortes
+│   ├── placement.rs                             pruebas de `--origin` y `--bed`: dónde va la plantilla en la lámina
+│   ├── polygon.rs                               pruebas de las aberturas que siguen un polígono o una pista en ángulo
+│   ├── private_corpus.rs                        pruebas de los lectores con una colección privada de ficheros de muestra indicada por EH3D_CORPUS
+│   ├── webs.rs                                  pruebas de los puentes entre aberturas, las aberturas repetidas, la pasta que cabe y `check --json`
+│   └── window_program.rs                        pruebas de que la ventana escribe el mismo programa que `convert` con los mismos valores
 ├── examples/
 │   ├── paste.gtp                                una muestra para probar el programa
-│   └── paste.dxf                                las mismas almohadillas como dibujo (DXF)
+│   ├── paste.dxf                                las mismas almohadillas como dibujo (DXF)
+│   └── stencil.cfg                              el fichero de ajustes con cada valor por defecto, como lo imprime `eh3d-stencilcam config`
 ├── docs/
 │   ├── NOT_YET.md                               buenas ideas fuera de esta versión, con el porqué y el cuándo
 │   ├── REQUIREMENTS.md                          el registro de requisitos: estado, evidencia y la prueba de cada uno
@@ -283,7 +243,8 @@ EH3D-STENCILCAM/
 │   ├── STATUS.md                                qué existe, qué falta y qué sigue abierto
 │   ├── leads-by-form.md                         entrada y salida por forma de apertura, con valores calculados
 │   ├── architecture.json                        datos de la imagen de Arquitectura
-│   └── structure.json                           datos de la imagen de Estructura
+│   ├── structure.json                           datos de la imagen de Estructura
+│   └── THIRD_PARTY_NOTICES                      los avisos de terceros: las bibliotecas con las que se compila el programa y sus licencias
 ├── tools/                                       comprobación del CI y del README y herramientas de imágenes
 ├── images/                                      banner y las imágenes de Arquitectura y Estructura del repositorio
 ├── .github/                                     flujos de CI y de publicación, plantillas de issues y pull requests
@@ -333,6 +294,7 @@ El README y los textos existen en inglés, español, francés, italiano, alemán
 * [Todavía no](docs/NOT_YET.md): buenas ideas que quedan fuera de esta versión.
 * [Reglas para cambiar el repositorio](AGENTS.md): las reglas para quien cambie el repositorio.
 * [Datos de arquitectura y estructura](docs/architecture.json): los datos con los que se dibujan las dos imágenes.
+* [Avisos de terceros](docs/THIRD_PARTY_NOTICES): las bibliotecas con las que se compila el programa, sus licencias y sus avisos de derechos de autor.
 
 ## 🤝 Contribuir y comunidad
 

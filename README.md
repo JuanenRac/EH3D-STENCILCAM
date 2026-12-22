@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 366 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 371 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.0` |
 | Maturity | Functional |
-| Tests | 366 |
+| Tests | 371 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -52,7 +52,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-stencilcam` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 366 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
+| Tests | 🟡 | 371 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): open or drop a paste layer, choose the material, edit the parameters, see the pads and the cutting paths (the openings that will not release the paste in red), zoom and pan, export; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -100,6 +100,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 * **No unsafe code:** `#![forbid(unsafe_code)]` in the library and the program.
 * **The G-code carries the standard header and a faster order:** the file starts with comment lines for the generator, the units and the layer with its SHA-256, a rectangle with sharp corners has no repeated points, and the order of the cuts is found with a grid, so a hundred thousand openings are ordered in moments.
 * **A wait after the laser is switched on:** `--laser-wait SECONDS` writes a `G4` wait after each `M3` so that the laser is at its power before the head moves (0 by default: no wait); the tests read the G-code back with the reader of the suite and find no warning and no cut with the laser off. `--rapid MM_MIN` (or `rapid_mm_min` in `stencil.cfg`, from 100 to 100000, 0 by default: no estimate) is the speed of the moves with the laser off: `convert` then prints the estimated time of the G-code job (cutting, waiting for the laser and moving; the acceleration of the machine is not counted).
+* **The material and its figures:** `--material mylar|kapton|steel` chooses the profile and `--thickness MM`, `--shrink PERCENT`, `--radius MM` and `--kerf MM` replace one of its figures; `--mirror` makes the stencil of the bottom side.
 * **Placing the stencil on the sheet:** `--origin X,Y` moves the lower-left corner of the openings to X,Y and `--bed WIDTH,HEIGHT` refuses to write when the head would leave the bed, with a point of a contour or, in G-code, with the start of a lead-in or the end of a lead-out; without them the coordinates of the board are used as they are. The window writes the program `convert` writes with the same values: it has the lead-ins and lead-outs (also by shape), the wait of the laser, the passes, the origin and the bed among its parameters, and leaves out an opening repeated in the same place.
 * **A straight lead-in and lead-out on every cut:** the G-code can enter each contour along a straight line tangent to its first segment and leave it along the prolongation of its last one (0.3 mm each by default, `--lead-in MM`, `--lead-out MM` or `lead_in_mm` and `lead_out_mm` in `stencil.cfg`; 0 writes none and the program is the one written without leads). The laser stays off while the head travels to the start of the lead-in, is switched on there (and waits, if asked), and is switched off at the end of the lead-out. The outlines are convex and run counter-clockwise, so both leads lie outside the opening, on the sheet that is kept; a lead is not written in HP-GL.
 * **Leads by form:** a round opening and a rectangular one can have their own lead-in and lead-out (`--lead-in-round MM`, `--lead-out-round MM`, `--lead-in-rect MM`, `--lead-out-rect MM` or `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm` in `stencil.cfg`, from 0 to 5 mm); one that is not given is the general `--lead-in` or `--lead-out`, and an obround opening always uses the general ones. The estimate of the time counts the leads of each form. See `docs/leads-by-form.md`.
@@ -124,68 +125,17 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 The library is `eh3d_stencilcam` (`use eh3d_stencilcam::...`); the command line is `eh3d-stencilcam`. The commands are these; each prints its result on the standard output and reports an error on the standard error with a non-zero exit code. There is no network access.
 
 ```text
-EH3D-STENCILCAM/
-├── src/
-│   ├── cli_args.rs                              the arguments of the command line, the same file in every small utility
-│   ├── config.rs                                the settings file: the lead-in and lead-out of the cuts and the laser wait
-│   ├── crib.rs                                  the kerf of the laser and the sheets, from the CSV tables of the crib
-│   ├── dxf_in.rs                                reads a drawing (DXF): circles and rectangles become openings, the rest is a note
-│   ├── dxf_out.rs                               writes the openings as a drawing (DXF) of circles and rectangles
-│   ├── eh3dfile.rs                              the .eh3d project: the paste layers of the job in, the stencils in their own branch
-│   ├── gui.rs                                   the window (egui, with the gui feature): draws the state and passes on what the person does
-│   ├── lang.rs                                  the words of the window in the eight languages
-│   ├── layer.rs                                 reads a layer from bytes and shows what the reader says by its code
-│   ├── lib.rs                                   the library: what every command uses
-│   ├── main.rs                                  the command line
-│   ├── openings.rs                              a part of the logic
-│   ├── output.rs                                a part of the logic
-│   ├── polygon.rs                               openings that follow a polygon or a track at an angle
-│   ├── profile.rs                               a part of the logic
-│   ├── sim.rs                                   a simulated laser and link: lost lines, resends, safe stop and resume
-│   ├── unite.rs                                 joins the shapes of one flash of a macro into one pad
-│   └── window.rs                                the state of the window without a screen: layer, material, parameters, cuts, export and status
-├── tests/
-│   ├── fuzz.rs                                  fuzz tests with a fixed seed: damaged files, cuts and odd numbers
-│   ├── dxf.rs                                   tests of the DXF drawing, the speed, the laser scale and the passes of the cut
-│   ├── estimate.rs                              tests of the estimated time of a job and of the rapid speed of the settings
-│   ├── lead_forms.rs                            tests of the leads by form of the opening, their keys and options
-│   ├── leads.rs                                 tests of the straight lead-in and lead-out of the cuts and of the settings file
-│   ├── reading.rs                               tests of reading files: the size limit, text that is not UTF-8, notices by code
-│   ├── readme.rs                                tests that run what the README and the run scripts promise
-│   ├── stencil.rs                               tests of the library and the command line
-│   ├── strict.rs                                tests of the command line: options and words it does not know
-│   ├── atomic_write.rs                          tests of the write through a temporary file that is renamed
-│   ├── window_cli.rs                            tests that a build without the gui feature stays a command line
-│   ├── window_config.rs                         tests that compare the window with the command: settings file, webs, drawing
-│   ├── reqs.rs                                  tests of the register of requirements
-│   ├── shape_open.rs                            tests of the openings from macro pads, regions and tracks along an axis
-│   ├── ratio_limits.rs                          tests of the ratio limits, their reasons and the exit code 1
-│   ├── crib_kerf.rs                             tests of the kerf from the crib CSV, its limits and damaged tables
-│   ├── sheets.rs                                tests of the sheets from the crib: reader, options, settings, window
-│   ├── dxf_out.rs                               tests of the drawing of the openings: read back, never over a file
-│   ├── project.rs                               tests of the project: branches, out of date, command line, window and sheets
-│   └── unite.rs                                 tests of the pads of several shapes joined into one opening
-├── examples/
-│   ├── paste.gtp                                a sample to try the program with
-│   └── paste.dxf                                the same pads as a drawing (DXF)
-├── docs/
-│   ├── NOT_YET.md                               good ideas that are left out of this version, with why and when
-│   ├── REQUIREMENTS.md                          the register of requirements: state, evidence and the test of each
-│   ├── SCOPE.md                                 what the program is for, what it will not do and what it never decides
-│   ├── STATUS.md                                what exists, what is missing and what is still open
-│   ├── leads-by-form.md                         leads by form of the opening, with worked values
-│   ├── architecture.json                        data of the Architecture picture
-│   └── structure.json                           data of the Repository Structure picture
-├── tools/                                       CI check, README check and the picture tools
-├── images/                                      banner and the Architecture and Repository Structure pictures
-├── .github/                                     CI and release workflows, issue and pull-request templates
-├── eh3d.project.json                            manifest: version, role, maturity and build command
-├── Cargo.toml Cargo.lock                        the workspace and its locked dependencies
-├── rust-toolchain.toml                          the pinned Rust toolchain
-├── CHANGELOG.md                                 what changed in each version
-├── AGENTS.md                                    the rules for anyone who changes the repository
-├── SECURITY.md SUPPORT.md                       how to report a vulnerability and where to ask
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   how to contribute, the code of conduct and the licence
+eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
+                [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
+                [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--force] [--create | --overwrite] [--to-server]
+eh3d-stencilcam check LAYER.gtp|DRAWING.dxf [--material ...] [--thickness MM] [--shrink PERCENT] [--min-web MM] [--sheet-file SHEETS.csv --sheet NAME] [--min-aspect N] [--min-area N] [--region-fit PERCENT] [--json [--to-server]]
+eh3d-stencilcam project info FILE.eh3d
+eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]
+eh3d-stencilcam config
+eh3d-stencilcam server [status] [--config FILE]
+eh3d-stencilcam [gui] [LAYER.gtp]
+eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
 ```
 
 **The project of the suite.** A `.eh3d` file holds one branch for each program. `project info FILE.eh3d` shows the layers of the job (the branch `manufacturing/`, a `.eh3dproj` package) and the stencils kept in the project; `project convert FILE.eh3d [--layer NAME] [--plt]` turns each paste layer of the job (or the one named) into a stencil with the same options and the same refusals as `convert`, and keeps it in the branch `stencilcam/` only, with a copy of the layer and the content of the branch it came from. When the job changes afterwards, `project info` says that the stencils are out of date and ends with 1. In the window, a dropped `.eh3d` file opens the paste layers of its job (the top and the bottom side are chosen from a list) and the stencil is saved back to the project, and a table of sheets (`.csv`, dropped or opened with its button) offers its sheets in a list. When saving would remove a signature of the project or of its branch, the window asks first and writes nothing unless it is agreed. The window does not write over a project that another program saved since it was opened or saved there, also when it was saved while a question waited: it says so and offers to read the project again (with the same layer when the job still has it), to save a copy of it under another name with the stencil in it, or to close. The command `project convert` looks at it too: when another program saves the project while the stencils are being made, nothing is written over it.
@@ -212,7 +162,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 366 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 371 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -249,6 +199,7 @@ EH3D-STENCILCAM/
 │   ├── output.rs                                a part of the logic
 │   ├── polygon.rs                               openings that follow a polygon or a track at an angle
 │   ├── profile.rs                               a part of the logic
+│   ├── server.rs                                the server mode: the result of the program kept on the EH3D server as an artifact
 │   ├── sim.rs                                   a simulated laser and link: lost lines, resends, safe stop and resume
 │   ├── unite.rs                                 joins the shapes of one flash of a macro into one pad
 │   └── window.rs                                the state of the window without a screen: layer, material, parameters, cuts, export and status
@@ -272,10 +223,19 @@ EH3D-STENCILCAM/
 │   ├── sheets.rs                                tests of the sheets from the crib: reader, options, settings, window
 │   ├── dxf_out.rs                               tests of the drawing of the openings: read back, never over a file
 │   ├── project.rs                               tests of the project: branches, out of date, command line, window and sheets
-│   └── unite.rs                                 tests of the pads of several shapes joined into one opening
+│   ├── unite.rs                                 tests of the pads of several shapes joined into one opening
+│   ├── cli.rs                                   tests of the command line: what is refused, what is written and the exit codes
+│   ├── generated_gcode.rs                       tests that read the written G-code back and walk it strictly
+│   ├── more.rs                                  more tests: the materials, the reading of a layer and the cuts
+│   ├── placement.rs                             tests of `--origin` and `--bed`: where the stencil goes on the sheet
+│   ├── polygon.rs                               tests of the openings that follow a polygon or a track at an angle
+│   ├── private_corpus.rs                        tests of the readers against a private collection of sample files named by EH3D_CORPUS
+│   ├── webs.rs                                  tests of the webs between openings, repeated openings, the paste held and `check --json`
+│   └── window_program.rs                        tests that the window writes the same program as `convert` with the same values
 ├── examples/
 │   ├── paste.gtp                                a sample to try the program with
-│   └── paste.dxf                                the same pads as a drawing (DXF)
+│   ├── paste.dxf                                the same pads as a drawing (DXF)
+│   └── stencil.cfg                              the settings file with every default, as `eh3d-stencilcam config` prints it
 ├── docs/
 │   ├── NOT_YET.md                               good ideas that are left out of this version, with why and when
 │   ├── REQUIREMENTS.md                          the register of requirements: state, evidence and the test of each
@@ -283,7 +243,8 @@ EH3D-STENCILCAM/
 │   ├── STATUS.md                                what exists, what is missing and what is still open
 │   ├── leads-by-form.md                         leads by form of the opening, with worked values
 │   ├── architecture.json                        data of the Architecture picture
-│   └── structure.json                           data of the Repository Structure picture
+│   ├── structure.json                           data of the Repository Structure picture
+│   └── THIRD_PARTY_NOTICES                      the third-party notices: the crates the program is built with and their licences
 ├── tools/                                       CI check, README check and the picture tools
 ├── images/                                      banner and the Architecture and Repository Structure pictures
 ├── .github/                                     CI and release workflows, issue and pull-request templates
@@ -333,6 +294,7 @@ README and texts exist in English, Spanish, French, Italian, German, Chinese, Ja
 * [Not yet](docs/NOT_YET.md): good ideas that are left out of this version.
 * [Rules for changing the repository](AGENTS.md): the rules for anyone who changes the repository.
 * [Architecture and structure data](docs/architecture.json): the data the two pictures are drawn from.
+* [Third-party notices](docs/THIRD_PARTY_NOTICES): the crates the program is built with, their licences and their copyright notices.
 
 ## 🤝 Contributing & Community
 
