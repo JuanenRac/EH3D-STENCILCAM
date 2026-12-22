@@ -72,8 +72,9 @@ pub struct ShapeRules {
     pub unite_flash_shapes: bool,
     /// How the layer is turned into shapes before the openings are made: step and repeat, clear polarity, block apertures and apertures that are not one solid shape.
     pub compose: Compose,
-    /// Whether a region that is not a rectangle and a track at an angle become openings that follow their outline (see `crate::polygon`) instead of a note (no by default:
-    /// a polygon is cut as drawn, with sharp corners, and only the ratios of the openings along the axes are checked).
+    /// Whether a region that is not a rectangle and a track at an angle become openings that follow their outline (see `crate::polygon`) instead of a note. The plain rules of the
+    /// library leave it off, so that a caller that reads only `openings` does not lose a polygon without a word; the settings of the program (`polygon_openings`) turn it on by
+    /// default. A polygon is cut as drawn, with sharp corners, and its ratios of the paste are measured with its area and its edge (see `crate::polygon::ratios`).
     pub polygon_openings: bool,
 }
 
@@ -709,13 +710,43 @@ pub fn check_json(
     webs: &[NarrowWeb],
     duplicates_removed: usize,
 ) -> Result<String, String> {
-    let all = shown
+    check_json_with_polygons(
+        shown,
+        &[],
+        thickness_mm,
+        shrink_percent,
+        weak,
+        &[],
+        webs,
+        duplicates_removed,
+    )
+}
+
+/// The same with the polygons (as the paste sees them, see [`crate::polygon::shown`]): their ratios count for the smallest ones, their paste is added to `paste_ul`, and the object
+/// carries `polygons` (how many) and `weak_polygons` (their numbers, after those of the openings, with the reason) before `duplicates_removed`. With no polygon the object is the one
+/// of [`check_json`].
+#[allow(clippy::too_many_arguments)]
+pub fn check_json_with_polygons(
+    shown: &[Opening],
+    polygons: &[crate::polygon::Ring],
+    thickness_mm: f64,
+    shrink_percent: f64,
+    weak: &[(usize, String)],
+    weak_polygons: &[(usize, String)],
+    webs: &[NarrowWeb],
+    duplicates_removed: usize,
+) -> Result<String, String> {
+    let mut all = shown
         .iter()
         .map(|o| ratios(o, thickness_mm))
         .collect::<Result<Vec<_>, _>>()?;
+    for ring in polygons {
+        all.push(crate::polygon::ratios(ring, thickness_mm)?);
+    }
     let min_aspect = all.iter().map(|r| r.aspect).reduce(f64::min);
     let min_area = all.iter().map(|r| r.area).reduce(f64::min);
     let s = summary(shown, thickness_mm);
+    let paste_ul = s.paste_ul + crate::polygon::paste_ul(polygons, thickness_mm);
     let opt = |v: Option<f64>| v.map_or_else(|| "null".to_string(), json_number);
     let weak_items: Vec<String> = weak
         .iter()
@@ -732,19 +763,39 @@ pub fn check_json(
             )
         })
         .collect();
+    let polygon_part = if polygons.is_empty() {
+        String::new()
+    } else {
+        let items: Vec<String> = weak_polygons
+            .iter()
+            .map(|(i, m)| {
+                format!(
+                    "{{\"polygon\":{},\"message\":{}}}",
+                    shown.len() + i + 1,
+                    json_string(m)
+                )
+            })
+            .collect();
+        format!(
+            ",\"polygons\":{},\"weak_polygons\":[{}]",
+            polygons.len(),
+            items.join(",")
+        )
+    };
     Ok(format!(
-        "{{\"openings\":{},\"round\":{},\"rectangle\":{},\"obround\":{},\"paste_ul\":{},\"thickness_mm\":{},\"shrink_percent\":{},\"min_aspect\":{},\"min_area\":{},\"weak\":[{}],\"narrow_webs\":[{}],\"duplicates_removed\":{}}}",
+        "{{\"openings\":{},\"round\":{},\"rectangle\":{},\"obround\":{},\"paste_ul\":{},\"thickness_mm\":{},\"shrink_percent\":{},\"min_aspect\":{},\"min_area\":{},\"weak\":[{}],\"narrow_webs\":[{}]{},\"duplicates_removed\":{}}}",
         shown.len(),
         s.round,
         s.rectangle,
         s.obround,
-        json_number(s.paste_ul),
+        json_number(paste_ul),
         json_number(thickness_mm),
         json_number(shrink_percent),
         opt(min_aspect),
         opt(min_area),
         weak_items.join(","),
         web_items.join(","),
+        polygon_part,
         duplicates_removed
     ))
 }

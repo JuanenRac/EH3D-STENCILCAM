@@ -38,6 +38,16 @@ pub fn undrawable_name(openings: &[Opening]) -> &'static str {
 
 /// The drawing of the openings and how many obround or round-cornered ones were left out. Such an opening is an error unless `leave_out_obround` is set; no opening to draw is an error.
 pub fn to_dxf(openings: &[Opening], leave_out_obround: bool) -> Result<(String, usize), String> {
+    to_dxf_with_polygons(openings, &[], leave_out_obround)
+}
+
+/// The same with the polygons (the rings of [`crate::polygon::shown`], counterclockwise, the first corner not repeated): each is a closed `LWPOLYLINE` of its corners, written after the
+/// circles and rectangles, and read back by [`crate::dxf_in::from_dxf_rules`] with the polygons on. No opening and no polygon to draw is an error.
+pub fn to_dxf_with_polygons(
+    openings: &[Opening],
+    polygons: &[Vec<(f64, f64)>],
+    leave_out_obround: bool,
+) -> Result<(String, usize), String> {
     let left_out = openings.iter().filter(|o| !drawable(o.form)).count();
     if left_out > 0 && !leave_out_obround {
         return Err(format!(
@@ -46,8 +56,15 @@ pub fn to_dxf(openings: &[Opening], leave_out_obround: bool) -> Result<(String, 
         ));
     }
     let drawn: Vec<&Opening> = openings.iter().filter(|o| drawable(o.form)).collect();
-    if drawn.is_empty() {
+    if drawn.is_empty() && polygons.is_empty() {
         return Err(String::from("there is no opening to draw"));
+    }
+    for ring in polygons {
+        if ring.len() < 3 || ring.iter().any(|p| !(p.0.is_finite() && p.1.is_finite())) {
+            return Err(String::from(
+                "a polygon opening has fewer than three corners or a corner that is not a number, so it cannot be drawn",
+            ));
+        }
     }
     let mut s = String::new();
     for (code, value) in [
@@ -97,6 +114,18 @@ pub fn to_dxf(openings: &[Opening], leave_out_obround: bool) -> Result<(String, 
                 pair(&mut s, 10, &format!("{x}"));
                 pair(&mut s, 20, &format!("{y}"));
             }
+        }
+    }
+    for ring in polygons {
+        pair(&mut s, 0, "LWPOLYLINE");
+        pair(&mut s, 100, "AcDbEntity");
+        pair(&mut s, 8, "0");
+        pair(&mut s, 100, "AcDbPolyline");
+        pair(&mut s, 90, &ring.len().to_string());
+        pair(&mut s, 70, "1");
+        for (x, y) in ring {
+            pair(&mut s, 10, &format!("{x}"));
+            pair(&mut s, 20, &format!("{y}"));
         }
     }
     pair(&mut s, 0, "ENDSEC");

@@ -15,13 +15,14 @@ use crate::eh3dfile;
 use crate::lang::{fill, Lang, Msg};
 use crate::layer::{read_layer, read_layer_file};
 use crate::openings::{
-    deduplicated, from_gerber_rules, mirrored, narrow_webs, ratios, shrunk, weak_with, Limits,
-    NarrowWeb, Opening, Ratios, ShapeRules,
+    deduplicated, from_gerber_rules, narrow_webs, ratios, shrunk, weak_with, Limits, NarrowWeb,
+    Opening, Ratios, ShapeRules,
 };
 use crate::output::{
     duration_text, estimate_time_with_forms, forms, gcode_with_form_leads, hpgl, move_to_origin,
     outside_bed_with_leads, paths, repeated, write_atomic, FormLeads, Lead, Path as CutPath,
 };
+use crate::polygon::{self, Ring};
 use crate::profile::{Material, Profile};
 use crate::viewport::Viewport;
 use eh3d_parser_gcode::emit::{header, sha256_hex, Header};
@@ -325,6 +326,8 @@ pub struct Layer {
     /// The bytes of the file, kept for the hash that the G-code names its source with.
     pub bytes: Vec<u8>,
     pub openings: Vec<Opening>,
+    /// The outlines of the openings that follow a polygon or a track at an angle (with `polygon_openings`).
+    pub polygons: Vec<Ring>,
     /// What could not become an opening.
     pub notes: Vec<String>,
     /// What was opened as something a little different (`region_fit_percent`).
@@ -353,11 +356,13 @@ pub struct Window {
     pub sheet: Option<SheetSpec>,
     /// The pads as drawn (mirrored when asked), before the shrink.
     pub openings: Vec<Opening>,
-    /// The closed paths to cut, one for each opening, in the same order.
+    /// The polygons as drawn (mirrored when asked), before the shrink; their places come after those of `openings` in `cuts`, `weak` and `ratios`.
+    pub polygons: Vec<Ring>,
+    /// The closed paths to cut, one for each opening and then one for each polygon, in the same order.
     pub cuts: Vec<CutPath>,
-    /// The places in `openings` of those that will not release the paste.
+    /// The places in `cuts` of those that will not release the paste (an opening, or a polygon after the openings).
     pub weak: Vec<usize>,
-    /// The ratios of each opening as the paste sees it (shrunk), in the same order as `openings`.
+    /// The ratios of each opening and then of each polygon as the paste sees them (shrunk), in the same order as `cuts`.
     pub ratios: Vec<Ratios>,
     pub status: Status,
     pub viewport: Viewport,
@@ -401,6 +406,7 @@ impl Window {
             layer: None,
             sheet: None,
             openings: Vec::new(),
+            polygons: Vec::new(),
             cuts: Vec::new(),
             weak: Vec::new(),
             ratios: Vec::new(),
@@ -831,6 +837,11 @@ impl Window {
             lo = (lo.0.min(o.x - o.w / 2.0), lo.1.min(o.y - o.h / 2.0));
             hi = (hi.0.max(o.x + o.w / 2.0), hi.1.max(o.y + o.h / 2.0));
         }
+        for ring in &self.polygons {
+            let (x0, y0, x1, y1) = polygon::bounds(ring);
+            lo = (lo.0.min(x0), lo.1.min(y0));
+            hi = (hi.0.max(x1), hi.1.max(y1));
+        }
         (lo.0 <= hi.0 && lo.1 <= hi.1).then_some((lo, hi))
     }
 
@@ -1183,26 +1194,53 @@ impl Window {
         let (unique, repeats) = deduplicated(&raw, 0.001);
         let raw = if repeats > 0 { unique } else { raw };
         self.duplicates = repeats;
-        self.openings = if self.mirror { mirrored(&raw) } else { raw };
+        let rings = self
+            .layer
+            .as_ref()
+            .map(|l| l.polygons.clone())
+            .unwrap_or_default();
+        (self.openings, self.polygons) = if self.mirror {
+            polygon::mirrored_with(&raw, &rings)
+        } else {
+            (raw, rings)
+        };
         self.cuts.clear();
         self.weak.clear();
         self.ratios.clear();
         let limits = self.limits();
         let shown: Result<Vec<Opening>, String> =
             self.openings.iter().map(|o| shrunk(o, &p)).collect();
+        let shown_rings: Result<Vec<Ring>, String> = self
+            .polygons
+            .iter()
+            .map(|r| polygon::shown(r, &p))
+            .collect();
         let min_web = self.config.min_web_mm;
         let found = shown.and_then(|s| {
+            let rings = shown_rings?;
             let webs = narrow_webs(&s, min_web);
-            let all = s
+            let mut all = s
                 .iter()
                 .map(|o| ratios(o, p.thickness_mm))
                 .collect::<Result<Vec<_>, _>>()?;
-            weak_with(&s, p.thickness_mm, &limits).map(|w| (w, all, webs))
+            for ring in &rings {
+                all.push(polygon::ratios(ring, p.thickness_mm)?);
+            }
+            let mut weak: Vec<usize> = weak_with(&s, p.thickness_mm, &limits)?
+                .into_iter()
+                .map(|(i, _)| i)
+                .collect();
+            weak.extend(
+                polygon::weak_with(&rings, p.thickness_mm, &limits, s.len())?
+                    .into_iter()
+                    .map(|(i, _)| s.len() + i),
+            );
+            Ok((weak, all, webs))
         });
         match found {
             Ok((list, all, webs)) => {
                 self.webs = webs;
-                self.weak = list.into_iter().map(|(i, _)| i).collect();
+                self.weak = list;
                 self.ratios = all;
             }
             Err(why) => {
@@ -1210,7 +1248,13 @@ impl Window {
                 return false;
             }
         }
-        match paths(&self.openings, &p) {
+        let cuts = paths(&self.openings, &p).and_then(|mut c| {
+            polygon::paths(&self.polygons, &p).map(|rings| {
+                c.extend(rings);
+                c
+            })
+        });
+        match cuts {
             Ok(cuts) => self.cuts = cuts,
             Err(why) => {
                 self.status = Status::Failed(why);
@@ -1218,7 +1262,7 @@ impl Window {
             }
         }
         self.status = self.blocker().unwrap_or(Status::Computed {
-            openings: self.openings.len(),
+            openings: self.openings.len() + self.polygons.len(),
             weak: self.weak.len(),
         });
         true
@@ -1349,7 +1393,12 @@ impl Window {
         if let Some(origin) = cut.origin {
             move_to_origin(&mut once, origin);
         }
-        let once_forms = forms(&self.openings);
+        let mut once_forms = forms(&self.openings);
+        // a polygon is cut with the lead of a rectangle, as `convert` does
+        once_forms.extend(std::iter::repeat_n(
+            crate::openings::Form::Rectangle,
+            self.polygons.len(),
+        ));
         if let Some(bed) = cut.bed {
             // a plot has no leads
             let walked = if is_plot {
@@ -1431,8 +1480,13 @@ impl Window {
             .map(|o| shrunk(o, p))
             .collect::<Result<Vec<_>, _>>()
             .and_then(|shown| {
-                let (text, left_out) = dxf_out::to_dxf(&shown, self.force)?;
-                Ok((text, shown.len() - left_out, left_out))
+                let rings = self
+                    .polygons
+                    .iter()
+                    .map(|r| polygon::shown(r, p))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let (text, left_out) = dxf_out::to_dxf_with_polygons(&shown, &rings, self.force)?;
+                Ok((text, shown.len() - left_out + rings.len(), left_out))
             });
         let (text, openings, left_out) = match drawing {
             Ok(v) => v,
@@ -1506,19 +1560,12 @@ pub fn paste_from_bytes_with(
         eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM,
         rules,
     );
-    let polygons = shaped.polygons.len();
-    let (openings, mut notes) = (shaped.openings, shaped.notes);
-    // the window shows and measures openings along the axes only: a polygon is in the program of the command line, and the window says that it leaves it out
-    if polygons > 0 {
-        notes.push(format!(
-            "{polygons} polygon opening(s) are not shown in the window (convert writes them)"
-        ));
-    }
+    let (openings, polygons, mut notes) = (shaped.openings, shaped.polygons, shaped.notes);
     // what the reader lost is lost from the stencil too
     for _ in 0..reading.errors {
         notes.push(String::from("reader error"));
     }
-    if openings.is_empty() {
+    if openings.is_empty() && polygons.is_empty() {
         return Err(format!("{name}: has no pads to turn into openings"));
     }
     Ok(Layer {
@@ -1526,6 +1573,7 @@ pub fn paste_from_bytes_with(
         name,
         bytes,
         openings,
+        polygons,
         notes,
         approximated: shaped.approximated,
         reader_notes: reading.shown,
@@ -1833,6 +1881,8 @@ mod tests {
         let layer = layer_in(&dir, "paste.gtp", WITH_POLYGON);
         let out = dir.join("out.nc");
         let mut w = Window::new(Lang::En);
+        // the polygons are on by default: with them off the polygon pad is a part that cannot become an opening
+        w.config.polygon_openings = false;
         w.set_field(0, "0.1".into());
         assert!(w.open(&layer));
         assert!(matches!(w.status, Status::Incomplete(n) if n > 0));
@@ -1840,6 +1890,58 @@ mod tests {
         assert!(!out.exists());
         w.set_force(true);
         assert!(w.export(&out));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_polygon_is_measured_cut_and_drawn_with_the_polygons_on() {
+        let dir = scratch("polygons");
+        let layer = layer_in(&dir, "paste.gtp", WITH_POLYGON);
+        let mut w = Window::new(Lang::En);
+        w.set_field(0, "0.1".into());
+        assert!(w.open(&layer));
+        assert_eq!(
+            (
+                w.openings.len(),
+                w.polygons.len(),
+                w.cuts.len(),
+                w.ratios.len()
+            ),
+            (1, 1, 2, 2)
+        );
+        assert!(w.layer.as_ref().is_some_and(|l| l.notes.is_empty()));
+        assert!(matches!(
+            w.status,
+            Status::Computed {
+                openings: 2,
+                weak: 0
+            }
+        ));
+        // the picture takes in the polygon too
+        let (lo, hi) = w.extent().expect("a box");
+        assert!(hi.0 > lo.0 && hi.1 > lo.1);
+        // the program has one contour for the pad and one for the polygon
+        let out = dir.join("out.nc");
+        assert!(w.export(&out));
+        let program = fs::read_to_string(&out).unwrap();
+        assert_eq!(program.matches("M3 S").count(), 2, "{program}");
+        // the drawing has the pad and the polygon, and reads back as the same two
+        let drawing = dir.join("out.dxf");
+        assert!(w.export(&drawing));
+        let text = fs::read_to_string(&drawing).unwrap();
+        assert_eq!(text.matches("LWPOLYLINE").count(), 2, "{text}");
+        let (o, rings, notes) = crate::dxf_in::from_dxf_rules(&text, true).unwrap();
+        assert_eq!((o.len(), rings.len()), (1, 1));
+        assert!(notes.is_empty(), "{notes:?}");
+        // the mirror turns the polygon with the pad
+        let before = w.polygons[0].clone();
+        w.set_mirror(true);
+        assert_eq!(w.polygons.len(), 1);
+        assert_ne!(w.polygons[0], before);
+        w.set_mirror(false);
+        // a thick sheet makes the polygon weak, and it is numbered after the openings
+        w.set_field(0, "0.5".into());
+        assert!(w.weak.contains(&1), "{:?}", w.weak);
         let _ = fs::remove_dir_all(&dir);
     }
 

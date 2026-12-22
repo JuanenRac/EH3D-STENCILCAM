@@ -10,7 +10,8 @@ The CAM program of the suite for solder-paste stencils: it reads the pads flashe
 
 * Turns every rectangular, round or obround pad of the paste layer into an opening in millimetres, shrunk by the percentage of the material, with the kerf taken off the cut line; the stencil for the bottom side can be mirrored.
 * Computes the aspect ratio and the area ratio of each opening and refuses to write while an opening will not release the paste (unless `--force`); an opening the kerf would eat is refused even with `--force`.
-* Refuses to write an incomplete stencil: a layer with pads, tracks or regions that cannot become openings (a polygon, a region that is not a rectangle, a track at an angle) is told with the reason of each, and written only with `--force`.
+* Refuses to write an incomplete stencil: a layer with pads, tracks or regions that cannot become openings (a region with a hole, an outline that is too long, and a polygon, a region that is not a rectangle or a track at an angle when `polygon_openings` is off) is told with the reason of each, and written only with `--force`.
+* Follows the outline of a region that is not a rectangle and of a track at an angle (`polygon_openings`, on by default): the polygon is shrunk and offset like the other openings, its ratios of the paste are measured by its area and edge, and it is shown and cut in the window and written to G-code, HP-GL and a drawing.
 * Writes G-code for a laser (laser off while travelling, a wait after the laser is switched on, a standard header, a lead-in and lead-out by form, a start at an origin and a bed that the head, leads included, may not leave) or an HP-GL plot at 40 units to the millimetre, always through a temporary file renamed over the old one.
 * Warns of narrow webs between openings, leaves out an opening repeated in the same place and estimates the time of the cut when the rapid speed is given.
 * Has profiles for Mylar, Kapton and steel as starting points, and shows all of this in a window (built with `--features gui`) in eight languages.
@@ -18,7 +19,7 @@ The CAM program of the suite for solder-paste stencils: it reads the pads flashe
 ## What it will not do
 
 * No decision about the limits of a laser machine, its interlocks or its emergency stop (see below).
-* An opening that follows a polygon or a track at an angle only with `polygon_openings` (off by default), in G-code and HP-GL, with sharp corners; without it a polygon is a note with its reason (see `NOT_YET.md`).
+* An opening that follows a polygon or a track at an angle has sharp corners, and the web between it and another opening is not measured; with `polygon_openings = no` (or `--no-polygons`) a polygon is a note with its reason instead (see `NOT_YET.md`).
 * No multi-pass cutting step by step for a steel sheet.
 * No claim that a stencil cut with this output prints well: the profiles are starting points and nothing has been cut.
 * No claim that anything was proven on a laser: the evidence of every capability is `simulator` or `host-test`.

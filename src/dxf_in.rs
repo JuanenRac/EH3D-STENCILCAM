@@ -61,6 +61,15 @@ pub fn is_drawing(name: &str) -> bool {
 
 /// The openings of a drawing and what could not become one.
 pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
+    from_dxf_rules(text, false).map(|(openings, _, notes)| (openings, notes))
+}
+
+/// The openings of a drawing, its polygons and what could not become an opening. With `polygon_openings` a closed polyline of three corners or more that is not a rectangle along the
+/// axes (and has no arc) is a polygon, a ring that is counterclockwise with its first corner not repeated; without it such a polyline is a note, as it is in [`from_dxf`].
+pub fn from_dxf_rules(
+    text: &str,
+    polygon_openings: bool,
+) -> Result<(Vec<Opening>, Vec<crate::polygon::Ring>, Vec<String>), String> {
     let mut lines = text.lines();
     let mut pairs: Vec<(i64, String)> = Vec::new();
     while let Some(code) = lines.next() {
@@ -169,6 +178,7 @@ pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
         entities.push(e);
     }
     let (mut openings, mut notes) = (Vec::new(), Vec::new());
+    let mut rings: Vec<crate::polygon::Ring> = Vec::new();
     notes.extend(unit_note);
     let mut skipped: Vec<String> = Vec::new();
     for e in &entities {
@@ -189,6 +199,10 @@ pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
             "CIRCLE" => note_once(&mut skipped, &mut notes, "CIRCLE", "a circle with no radius is not an opening"),
             "LWPOLYLINE" => match rectangle(e, unit) {
                 Some(o) => openings.push(o),
+                None if polygon_openings => match polygon_of(e, unit) {
+                    Ok(ring) => rings.push(ring),
+                    Err(why) => note_once(&mut skipped, &mut notes, "LWPOLYLINE", &why),
+                },
                 None => note_once(
                     &mut skipped,
                     &mut notes,
@@ -220,12 +234,41 @@ pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
             "dxf: an entity with a size or a place too big to be a number was left out",
         ));
     }
-    if openings.is_empty() && notes.is_empty() {
+    if openings.is_empty() && rings.is_empty() && notes.is_empty() {
         notes.push(String::from(
             "the drawing has no circle or rectangle: there is nothing to cut",
         ));
     }
-    Ok((openings, notes))
+    Ok((openings, rings, notes))
+}
+
+/// The ring of a closed polyline that is not a rectangle, in millimetres.
+fn polygon_of(e: &Entity, unit: f64) -> Result<crate::polygon::Ring, String> {
+    if !e.closed {
+        return Err(String::from(
+            "a polyline that is not closed is not an opening",
+        ));
+    }
+    if e.vertices.iter().any(|v| v.2 != 0.0) {
+        return Err(String::from(
+            "a polyline with an arc (a bulge) is not an opening: only straight sides are cut as a polygon",
+        ));
+    }
+    if e.vertices
+        .iter()
+        .any(|v| !v.0.is_finite() || !v.1.is_finite())
+    {
+        return Err(String::from(
+            "a polyline with a corner that is not a number is not an opening",
+        ));
+    }
+    let pts: Vec<(f64, f64)> = e
+        .vertices
+        .iter()
+        .map(|v| (v.0 * unit, v.1 * unit))
+        .collect();
+    crate::polygon::region_ring(&pts)
+        .map_err(|why| format!("a polyline cannot be a polygon opening: {why}"))
 }
 
 fn note_once(seen: &mut Vec<String>, notes: &mut Vec<String>, kind: &str, why: &str) {

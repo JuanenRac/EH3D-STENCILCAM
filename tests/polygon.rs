@@ -3,12 +3,17 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-//! Openings that follow a polygon or a track at an angle (`STNC-062`): off by default, on with `polygon_openings`, shrunk and offset like the others, and written by `convert`.
+//! Openings that follow a polygon or a track at an angle (`STNC-062`): on by default, off with `polygon_openings = no` or `--no-polygons`, shrunk and offset like the others, measured by their area and edge, and written by `convert` to G-code, HP-GL and a drawing.
 
 use eh3d_stencilcam::config::Settings;
-use eh3d_stencilcam::openings::{from_gerber_rules, ShapeRules};
+use eh3d_stencilcam::dxf_in::{from_dxf, from_dxf_rules};
+use eh3d_stencilcam::dxf_out::to_dxf_with_polygons;
+use eh3d_stencilcam::openings::{
+    from_gerber_rules, mirrored as mirrored_openings, Form, Limits, Opening, ShapeRules,
+};
 use eh3d_stencilcam::polygon::{
-    adjusted, bounds, mirrored, paths, region_ring, track_ring, x_extent,
+    adjusted, bounds, mirrored, mirrored_with, narrowest_width, paste_ul, paths, ratios,
+    region_ring, shown, track_ring, weak_with, x_extent,
 };
 use eh3d_stencilcam::profile::{Material, Profile};
 use std::fs;
@@ -43,9 +48,12 @@ fn signed_twice_area(ring: &[(f64, f64)]) -> f64 {
 }
 
 #[test]
-fn polygons_are_off_by_default_and_what_they_would_open_is_a_note() {
+fn the_settings_turn_the_polygons_on_and_the_plain_rules_leave_them_a_note() {
+    // the plain rules of the library keep a polygon as a note, so that a caller that reads only the openings loses nothing without a word
     assert!(!ShapeRules::default().polygon_openings);
-    assert!(!Settings::default().polygon_openings);
+    // the settings of the program turn them on
+    assert!(Settings::default().polygon_openings);
+    assert!(Settings::default().shape_rules().polygon_openings);
     let angled = from_gerber_rules(&parse(ANGLED), 0.005, &ShapeRules::default());
     assert!(angled.polygons.is_empty() && angled.openings.is_empty());
     assert!(
@@ -191,22 +199,29 @@ fn the_setting_is_read_from_the_file_and_the_command_line_writes_the_polygons() 
             String::from_utf8_lossy(&o.stderr).into_owned(),
         )
     };
+    // on by default: two contours, the triangle and the track
     let (code, why) = run(&[]);
-    assert_eq!(code, Some(1), "{why}");
-    assert!(why.contains("polygon_openings") && !out.exists(), "{why}");
-    let (code, why) = run(&["--polygons"]);
     assert_eq!(code, Some(0), "{why}");
     let text = fs::read_to_string(&out).unwrap();
-    // two contours: the triangle and the track
     assert_eq!(text.matches("M3 S").count(), 2, "{text}");
-    // the same through the file of settings
-    let cfg = dir.join("stencil.cfg");
-    fs::write(&cfg, "polygon_openings = yes\n").unwrap();
+    // off with the option: the layer is incomplete and nothing is written
     let _ = fs::remove_file(&out);
+    let (code, why) = run(&["--no-polygons"]);
+    assert_eq!(code, Some(1), "{why}");
+    assert!(why.contains("polygon_openings") && !out.exists(), "{why}");
+    // off through the file of settings, and the option over it
+    let cfg = dir.join("stencil.cfg");
+    fs::write(&cfg, "polygon_openings = no\n").unwrap();
     let (code, why) = run(&["--config", cfg.to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{why}");
+    assert!(!out.exists());
+    let (code, why) = run(&["--config", cfg.to_str().unwrap(), "--polygons"]);
     assert_eq!(code, Some(0), "{why}");
     assert!(out.exists());
-    // a drawing holds circles and rectangles only
+    // the two options say opposite things
+    let (code, why) = run(&["--polygons", "--no-polygons"]);
+    assert_eq!(code, Some(1), "{why}");
+    // a drawing holds the polygons as closed polylines, and the drawing reads back as the same layer
     let drawing = dir.join("out.dxf");
     let o = Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
         .args([
@@ -215,37 +230,182 @@ fn the_setting_is_read_from_the_file_and_the_command_line_writes_the_polygons() 
             drawing.to_str().unwrap(),
             "--thickness",
             "0.1",
-            "--polygons",
         ])
         .output()
         .unwrap();
     assert_eq!(
         o.status.code(),
-        Some(1),
+        Some(0),
         "{}",
         String::from_utf8_lossy(&o.stderr)
     );
-    assert!(!drawing.exists());
-    // check cannot look at their ratios and says so
+    let text = fs::read_to_string(&drawing).unwrap();
+    assert_eq!(text.matches("LWPOLYLINE").count(), 2, "{text}");
     let o = Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
-        .args(["check", layer_s, "--thickness", "0.1", "--polygons"])
+        .args(["check", drawing.to_str().unwrap(), "--thickness", "0.1"])
         .output()
         .unwrap();
     let said =
         String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(0), "{said}");
+    assert!(said.starts_with("2 openings;"), "{said}");
+    // check judges the ratios of the polygons: nothing is left unchecked, and a thick sheet makes them weak
+    let o = Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+        .args(["check", layer_s, "--thickness", "0.1"])
+        .output()
+        .unwrap();
+    let said =
+        String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(0), "{said}");
+    assert!(said.contains("2 polygon"), "{said}");
+    assert!(!said.contains("not checked"), "{said}");
+    let o = Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+        .args(["check", layer_s, "--thickness", "0.8", "--json"])
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&o.stdout).into_owned();
     assert_eq!(o.status.code(), Some(1), "{said}");
-    assert!(said.contains("polygon opening"), "{said}");
+    assert!(
+        said.contains("\"polygons\":2") && said.contains("\"weak_polygons\":[{\"polygon\":1"),
+        "{said}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
+fn the_ratios_of_a_polygon_are_worked_out_with_its_area_and_its_edge() {
+    // a square of 2 mm on a sheet of 0.5 mm: the narrowest width is 2, the area 4 and the edge 8
+    let square = region_ring(&[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]).unwrap();
+    let r = ratios(&square, 0.5).unwrap();
+    assert!((r.aspect - 4.0).abs() < 1e-9, "{r:?}");
+    assert!((r.area - 4.0 / (8.0 * 0.5)).abs() < 1e-9, "{r:?}");
+    // the same square turned 45 degrees has the same ratios: the width is measured across the hull, not along the axes
+    let s = 2.0_f64.sqrt();
+    let diamond = region_ring(&[(s, 0.0), (2.0 * s, s), (s, 2.0 * s), (0.0, s)]).unwrap();
+    let d = ratios(&diamond, 0.5).unwrap();
+    assert!((d.aspect - r.aspect).abs() < 1e-6, "{d:?}");
+    assert!((d.area - r.area).abs() < 1e-6, "{d:?}");
+    assert!((narrowest_width(&diamond) - 2.0).abs() < 1e-6);
+    // a long thin triangle is as narrow as its smallest height, not as its box
+    let thin = region_ring(&[(0.0, 0.0), (10.0, 0.0), (10.0, 0.2)]).unwrap();
+    let w = narrowest_width(&thin);
+    assert!(w < 0.2 && w > 0.19, "{w}");
+    // a thick sheet is a reason, named by the number after the openings
+    let limits = Limits::default();
+    assert!(weak_with(std::slice::from_ref(&square), 0.5, &limits, 3)
+        .unwrap()
+        .is_empty());
+    let weak = weak_with(&[square, thin], 1.5, &limits, 3).unwrap();
+    assert_eq!(weak.len(), 2, "{weak:?}");
+    assert!(
+        weak[0].1.starts_with("polygon opening 4 ") && weak[1].1.starts_with("polygon opening 5 "),
+        "{weak:?}"
+    );
+    assert!(weak[1].1.contains("a sheet up to"), "{weak:?}");
+    assert!(ratios(&[(0.0, 0.0), (1.0, 0.0)], 0.1).is_err());
+    assert!(ratios(&[(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)], 0.0).is_err());
+    // the paste a polygon holds is its area times the sheet
+    let tri = region_ring(&[(0.0, 0.0), (2.0, 0.0), (0.0, 2.0)]).unwrap();
+    assert!((paste_ul(&[tri], 0.1) - 0.2).abs() < 1e-9);
+}
+
+#[test]
+fn the_polygon_as_the_paste_sees_it_takes_the_shrink_and_the_reduction_but_not_the_kerf() {
+    let square = region_ring(&[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]).unwrap();
+    let p = Profile::of(Material::Mylar);
+    let (x0, y0, x1, y1) = bounds(&shown(&square, &p).unwrap());
+    // 10 % smaller: 1.8 mm
+    assert!((x1 - x0 - 1.8).abs() < 1e-9 && (y1 - y0 - 1.8).abs() < 1e-9);
+    let reduced = Profile {
+        reduction_mm: 0.1,
+        ..p
+    };
+    let (x0, _, x1, _) = bounds(&shown(&square, &reduced).unwrap());
+    assert!((x1 - x0 - 1.6).abs() < 0.01, "{}", x1 - x0);
+    // the ring is not closed, the cut line is
+    assert_eq!(shown(&square, &p).unwrap().len(), 4);
+    assert_eq!(adjusted(&square, &p).unwrap().len(), 5);
+}
+
+#[test]
+fn the_openings_and_the_polygons_are_mirrored_about_one_line() {
+    let ring = region_ring(&[(1.0, 0.0), (3.0, 0.0), (2.0, 2.0)]).unwrap();
+    let pad = Opening {
+        x: 6.0,
+        y: 1.0,
+        w: 2.0,
+        h: 1.0,
+        form: Form::Rectangle,
+    };
+    // the box of everything goes from 1 to 7, so the line is at 4
+    let (o, m) = mirrored_with(&[pad], std::slice::from_ref(&ring));
+    assert!((o[0].x - 2.0).abs() < 1e-9, "{o:?}");
+    assert_eq!(x_extent(&m), Some((5.0, 7.0)));
+    // with no polygon it is the mirror of the openings alone
+    let (alone, none) = mirrored_with(&[pad], &[]);
+    assert!(none.is_empty() && alone == mirrored_openings(&[pad]));
+}
+
+#[test]
+fn a_drawing_with_polygons_reads_back_and_a_drawing_that_holds_one_without_the_rule_is_a_note() {
+    let ring = region_ring(&[(1.0, 0.0), (3.0, 0.0), (2.0, 2.0)]).unwrap();
+    let pad = Opening {
+        x: 6.0,
+        y: 1.0,
+        w: 2.0,
+        h: 1.0,
+        form: Form::Rectangle,
+    };
+    let (text, left_out) =
+        to_dxf_with_polygons(&[pad], std::slice::from_ref(&ring), false).unwrap();
+    assert_eq!(left_out, 0);
+    // the same text for the same polygons
+    assert_eq!(
+        text,
+        to_dxf_with_polygons(&[pad], std::slice::from_ref(&ring), false)
+            .unwrap()
+            .0
+    );
+    let (o, rings, notes) = from_dxf_rules(&text, true).unwrap();
+    assert_eq!(o.len(), 1);
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(rings.len(), 1);
+    assert_eq!(rings[0].len(), 3);
+    for corner in &ring {
+        assert!(
+            rings[0]
+                .iter()
+                .any(|q| (q.0 - corner.0).abs() < 1e-9 && (q.1 - corner.1).abs() < 1e-9),
+            "{corner:?} in {:?}",
+            rings[0]
+        );
+    }
+    // without the rule the polyline is a note and the rectangle is still an opening
+    let (o, rings, notes) = from_dxf_rules(&text, false).unwrap();
+    assert!(
+        rings.is_empty() && o.len() == 1 && notes.len() == 1,
+        "{notes:?}"
+    );
+    assert_eq!(from_dxf(&text).unwrap().1.len(), 1);
+    // a polygon alone is a drawing; nothing at all is an error
+    assert!(to_dxf_with_polygons(&[], std::slice::from_ref(&ring), false).is_ok());
+    assert!(to_dxf_with_polygons(&[], &[], false).is_err());
+    assert!(to_dxf_with_polygons(&[pad], &[vec![(0.0, 0.0), (1.0, 0.0)]], false).is_err());
+    // an open polyline and one with an arc are not polygons
+    let open = text.replacen("70\n1\n", "70\n0\n", 2);
+    assert!(from_dxf_rules(&open, true).unwrap().1.is_empty());
+    let bulged = text.replacen("20\n0\n", "20\n0\n42\n0.5\n", 2);
+    assert!(from_dxf_rules(&bulged, true).unwrap().1.is_empty());
+}
+
+#[test]
 fn the_key_is_in_the_default_file_and_the_example_and_is_given_once() {
-    assert!(eh3d_stencilcam::config::default_file().contains("\npolygon_openings = no\n"));
+    assert!(eh3d_stencilcam::config::default_file().contains("\npolygon_openings = yes\n"));
     let example =
         fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/stencil.cfg")).unwrap();
     assert!(example
         .replace("\r\n", "\n")
-        .contains("\npolygon_openings = no\n"));
+        .contains("\npolygon_openings = yes\n"));
     let parse = |t: &str| eh3d_stencilcam::config::parse(t);
     assert!(
         parse("polygon_openings = yes\n")

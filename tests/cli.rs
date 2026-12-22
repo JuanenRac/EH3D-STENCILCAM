@@ -27,10 +27,26 @@ fn a_layer_with_pads_that_cannot_be_opened_is_not_written_unless_forced() {
     let out = dir.join("out.nc");
     fs::write(&layer, WITH_POLYGON).unwrap();
     let (layer_s, out_s) = (layer.to_str().unwrap(), out.to_str().unwrap());
-    let (ok, why) = run(&["convert", layer_s, out_s, "--thickness", "0.1"]);
+    // with the polygons on (the default) the polygon pad is an opening; with them off it is a part that cannot become one
+    let (ok, why) = run(&[
+        "convert",
+        layer_s,
+        out_s,
+        "--thickness",
+        "0.1",
+        "--no-polygons",
+    ]);
     assert!(!ok && why.contains("incomplete"), "{why}");
     assert!(!out.exists(), "nothing is written");
-    let (ok, why) = run(&["convert", layer_s, out_s, "--thickness", "0.1", "--force"]);
+    let (ok, why) = run(&[
+        "convert",
+        layer_s,
+        out_s,
+        "--thickness",
+        "0.1",
+        "--no-polygons",
+        "--force",
+    ]);
     assert!(ok, "{why}");
     assert!(out.exists());
     let _ = fs::remove_dir_all(&dir);

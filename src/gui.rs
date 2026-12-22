@@ -511,6 +511,11 @@ impl App {
             };
             painter.rect_filled(Rect::from_center_size(at(o.x, o.y), size), round, PAD);
         }
+        // a polygon pad is drawn by its outline (it may not be convex, so it is not filled)
+        for ring in &self.win.polygons {
+            let line: Vec<Pos2> = ring.iter().map(|p| at(p.0, p.1)).collect();
+            painter.add(egui::Shape::closed_line(line, Stroke::new(3.0, PAD)));
+        }
         for (k, cut) in self.win.cuts.iter().enumerate() {
             let colour = if self.win.weak.contains(&k) {
                 DANGER

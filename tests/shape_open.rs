@@ -312,7 +312,8 @@ fn a_layer_with_a_pad_with_cut_corners_is_refused_with_code_one_unless_the_fit_a
             String::from_utf8_lossy(&o.stderr).into_owned(),
         )
     };
-    let (code, why) = run(&[]);
+    // the polygons are on by default and would follow the outline: with them off the pad is a note
+    let (code, why) = run(&["--no-polygons"]);
     assert_eq!(code, Some(1), "{why}");
     assert!(why.contains("is not a rectangle") && !out.exists(), "{why}");
     let (code, why) = run(&["--region-fit", "5"]);

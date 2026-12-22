@@ -245,8 +245,13 @@ fn region_fit_of_the_settings_file_opens_the_layer_the_command_opens() {
     let dir = tempfile::tempdir().unwrap();
     let layer = file(dir.path(), "paste.gtp", CUT_CORNERS);
     let cfg = file(dir.path(), "stencil.cfg", "region_fit_percent = 5\n");
-    // without the file the layer has nothing to open
-    assert!(!Window::new(Lang::En).open(&layer));
+    // without the file, and with the polygons off, the layer has nothing to open; with them on (the default) it is a polygon
+    let mut plain = Window::new(Lang::En);
+    plain.config.polygon_openings = false;
+    assert!(!plain.open(&layer));
+    let mut polygon = Window::new(Lang::En);
+    assert!(polygon.open(&layer), "{:?}", polygon.status);
+    assert_eq!(polygon.layer.as_ref().unwrap().polygons.len(), 1);
     let by_command = dir.path().join("command.nc");
     let run = command(&layer, &by_command, &["--config", cfg.to_str().unwrap()]);
     assert!(run.status.success(), "{}", said(&run.stderr));
@@ -261,7 +266,11 @@ fn region_fit_of_the_settings_file_opens_the_layer_the_command_opens() {
         fs::read_to_string(&by_command).unwrap()
     );
     // a file that would leave the open layer with nothing is refused and the old values stay
-    let none = file(dir.path(), "none.cfg", "region_fit_percent = 0\n");
+    let none = file(
+        dir.path(),
+        "none.cfg",
+        "region_fit_percent = 0\npolygon_openings = no\n",
+    );
     assert!(!w.load_config(&none));
     assert_eq!(w.config.region_fit_percent, 5.0);
     assert_eq!(w.openings.len(), 1);

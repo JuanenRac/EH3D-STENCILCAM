@@ -15,14 +15,14 @@ use eh3d_project::manufacturing as suite;
 use eh3d_serverclient::Settings as LinkSettings;
 use eh3d_stencilcam::config;
 use eh3d_stencilcam::crib::SheetSpec;
-use eh3d_stencilcam::dxf_in::{from_dxf, is_drawing};
+use eh3d_stencilcam::dxf_in::{from_dxf_rules, is_drawing};
 use eh3d_stencilcam::dxf_out;
 use eh3d_stencilcam::eh3dfile;
 use eh3d_stencilcam::layer::{hidden_codes, read_layer, read_layer_file};
 use eh3d_stencilcam::openings;
 use eh3d_stencilcam::openings::{
-    check_json, deduplicated, from_gerber_rules, mirrored, narrow_webs, ratios, shrunk, summary,
-    weak_with,
+    check_json_with_polygons, deduplicated, from_gerber_rules, narrow_webs, ratios, shrunk,
+    summary, weak_with,
 };
 use eh3d_stencilcam::output::{
     duration_text, estimate_time_with_forms, forms, gcode_with_form_leads, hpgl, move_to_origin,
@@ -59,7 +59,7 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 --rapid MM_MIN (0 by default: no estimate; otherwise 100 to 100000) is the speed of the moves with the laser off: convert then prints the estimated time of the G-code job.
 --origin X,Y moves the stencil so that the lower-left corner of its openings is at X,Y (the coordinates of the board are used as they are when it is not given). --bed WIDTH,HEIGHT refuses to write when the head would leave the bed 0..WIDTH by 0..HEIGHT: a point of a contour and, in G-code, the start of a lead-in or the end of a lead-out.
 --config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero); the options win over the file.
---min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note. --polygons (or polygon_openings = yes) also opens a region that is not a rectangle and a track at an angle along their outline, with sharp corners (convert only writes G-code or HP-GL then; check cannot look at their ratios and says so).
+--min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note. A region that is not a rectangle and a track at an angle are opened along their outline, with sharp corners (polygon_openings = yes, the default; --no-polygons or polygon_openings = no leaves them out and says so, --polygons asks for them over a file that says no): check measures their ratios with their area and their edge, and convert writes them to G-code, HP-GL and a drawing (a closed polyline of their corners).
 --min-web MM (0.1 by default, 0 to 5; 0 gives no warning) warns, in check and in convert, of two openings whose web (the sheet that stays between them) is narrower, or that touch or overlap; it never stops convert. Two openings of the same form, size and place are one hole: the second is left out, with a note on the standard error. check prints how many openings there are of each form and the paste they hold; check --json prints that and the rest of the result as one JSON object.
 --feed MM_MIN (1 to 30000, 600 by default) is the speed of the cut, --smax N (1 to 100000, 1000 by default) the top of the laser power scale and --passes N (1 to 10, 1 by default) how many times every contour is cut, all the contours once before the next pass.
 A file ending in .dxf is a drawing: its circles are round openings and its closed rectangles with the sides along the axes are rectangular ones (the unit of the drawing is read); any other entity is a note and, as for a layer, convert refuses to write unless --force is given.
@@ -323,6 +323,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         },
     };
     let polygons_flag = switch(&mut args, "--polygons");
+    let no_polygons_flag = switch(&mut args, "--no-polygons");
+    if polygons_flag && no_polygons_flag {
+        return Err("--polygons and --no-polygons say opposite things: use one".into());
+    }
     let rules = openings::ShapeRules {
         region_fit_percent: match flag(&mut args, "--region-fit")? {
             Some(v) => config::parse_region_fit("--region-fit", &v)?,
@@ -330,7 +334,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         },
         unite_flash_shapes: settings.unite_flash_shapes,
         compose: settings.compose(),
-        polygon_openings: settings.polygon_openings | polygons_flag,
+        polygon_openings: !no_polygons_flag && (settings.polygon_openings || polygons_flag),
     };
     let json = switch(&mut args, "--json");
     let to_server = switch(&mut args, "--to-server");
@@ -438,7 +442,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let mut polygons: Vec<eh3d_stencilcam::polygon::Ring> = Vec::new();
     let (mut openings, mut notes, reader_notes, reader_errors) = if drawing {
         let text = String::from_utf8_lossy(&bytes);
-        let (o, n) = from_dxf(&text).map_err(|e| format!("{layer}: {e}"))?;
+        let (o, rings, n) =
+            from_dxf_rules(&text, rules.polygon_openings).map_err(|e| format!("{layer}: {e}"))?;
+        polygons = rings;
         (o, n, Vec::new(), 0)
     } else {
         let reading = read_layer(&bytes, max_bytes, &hide).map_err(|e| format!("{layer}: {e}"))?;
@@ -456,21 +462,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         eprintln!("note: {duplicates_removed} opening(s) repeat another one (same form, size and place) and are left out");
     }
     if mirror {
-        if polygons.is_empty() {
-            openings = mirrored(&openings);
-        } else {
-            // the polygons turn about the same line as the openings: the middle of the box of everything
-            let (mut lo, mut hi) = eh3d_stencilcam::polygon::x_extent(&polygons)
-                .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
-            for o in &openings {
-                lo = lo.min(o.x - o.w / 2.0);
-                hi = hi.max(o.x + o.w / 2.0);
-            }
-            for o in &mut openings {
-                o.x = lo + hi - o.x;
-            }
-            polygons = eh3d_stencilcam::polygon::mirrored(&polygons, lo, hi);
-        }
+        // the polygons turn about the same line as the openings: the middle of the box of everything
+        (openings, polygons) = eh3d_stencilcam::polygon::mirrored_with(&openings, &polygons);
     }
     for n in &notes {
         eprintln!("note: {n}");
@@ -501,7 +494,21 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         .iter()
         .map(|o| shrunk(o, &p))
         .collect::<Result<_, _>>()?;
-    let problems = weak_with(&shown, p.thickness_mm, &limits)?;
+    let mut problems = weak_with(&shown, p.thickness_mm, &limits)?;
+    // the polygons as the paste sees them: their ratios are measured with their area and their edge
+    let polygons_shown: Vec<eh3d_stencilcam::polygon::Ring> = polygons
+        .iter()
+        .map(|r| eh3d_stencilcam::polygon::shown(r, &p))
+        .collect::<Result<_, _>>()?;
+    let polygon_problems =
+        eh3d_stencilcam::polygon::weak_with(&polygons_shown, p.thickness_mm, &limits, shown.len())?;
+    let weak_openings = problems.len();
+    // one list for the reasons, the openings first and the polygons after them (the numbers say which is which)
+    problems.extend(
+        polygon_problems
+            .iter()
+            .map(|(i, m)| (shown.len() + i, m.clone())),
+    );
     let webs = narrow_webs(&shown, min_web);
     if json && cmd != "check" {
         return Err("--json is an option of check".into());
@@ -538,12 +545,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     if doubted {
         unchecked.push("the layer file may be cut short or be in other units".to_string());
     }
-    if !polygons.is_empty() {
-        unchecked.push(format!(
-            "{} polygon opening(s) have no check of the ratios of the paste",
-            polygons.len()
-        ));
-    }
     if openings.is_empty() && polygons.is_empty() {
         unchecked.push("there is no opening to check".to_string());
     }
@@ -562,11 +563,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     };
     match cmd.as_str() {
         "check" if json => {
-            let report = check_json(
+            let report = check_json_with_polygons(
                 &shown,
+                &polygons_shown,
                 p.thickness_mm,
                 p.shrink_percent,
-                &problems,
+                &problems[..weak_openings],
+                &polygon_problems,
                 &webs,
                 duplicates_removed,
             )?;
@@ -607,13 +610,16 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             }
         }
         "check" => {
-            let all = shown
+            let mut all = shown
                 .iter()
                 .map(|o| ratios(o, p.thickness_mm))
                 .collect::<Result<Vec<_>, _>>()?;
+            for ring in &polygons_shown {
+                all.push(eh3d_stencilcam::polygon::ratios(ring, p.thickness_mm)?);
+            }
             println!(
                 "{} openings; thickness {} mm, shrink {} %",
-                openings.len(),
+                openings.len() + polygons.len(),
                 p.thickness_mm,
                 p.shrink_percent
             );
@@ -621,10 +627,23 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 println!("smallest aspect ratio {a:.2} (at least {}), smallest area ratio {:.2} (at least {})", limits.min_aspect, all.iter().map(|r| r.area).fold(f64::INFINITY, f64::min), limits.min_area);
             }
             let s = summary(&shown, p.thickness_mm);
-            println!(
-                "{} round, {} rectangular, {} obround; the openings hold {:.3} uL of paste",
-                s.round, s.rectangle, s.obround, s.paste_ul
-            );
+            let paste_ul =
+                s.paste_ul + eh3d_stencilcam::polygon::paste_ul(&polygons_shown, p.thickness_mm);
+            if polygons.is_empty() {
+                println!(
+                    "{} round, {} rectangular, {} obround; the openings hold {:.3} uL of paste",
+                    s.round, s.rectangle, s.obround, paste_ul
+                );
+            } else {
+                println!(
+                    "{} round, {} rectangular, {} obround, {} polygon; the openings hold {:.3} uL of paste",
+                    s.round,
+                    s.rectangle,
+                    s.obround,
+                    polygons.len(),
+                    paste_ul
+                );
+            }
             for (_, m) in &problems {
                 println!("{m}");
             }
@@ -657,16 +676,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Err(not_passed(format!("{} openings will not release the paste (run check to see them, or --force):\n{}", problems.len(), problems.iter().map(|(_, m)| m.as_str()).collect::<Vec<_>>().join("\n"))));
             }
             if is_drawing(out) {
-                if !polygons.is_empty() {
-                    return Err(format!(
-                        "{} polygon opening(s) are not in a drawing (it holds circles and rectangles): write G-code or HP-GL",
-                        polygons.len()
-                    ));
-                }
                 if origin.is_some() || bed.is_some() {
                     return Err("--origin and --bed are options of the G-code and HP-GL outputs, not of a drawing".into());
                 }
-                let (text, left_out) = dxf_out::to_dxf(&shown, force)?;
+                let (text, left_out) =
+                    dxf_out::to_dxf_with_polygons(&shown, &polygons_shown, force)?;
                 if left_out > 0 {
                     let name = dxf_out::undrawable_name(&shown);
                     eprintln!("note: {left_out} {name} opening(s) are not in the drawing");
@@ -679,7 +693,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 }
                 println!(
                     "{} openings drawn in {out} (millimetres, after the reduction)",
-                    shown.len() - left_out
+                    shown.len() - left_out + polygons_shown.len()
                 );
                 return Ok(());
             }
