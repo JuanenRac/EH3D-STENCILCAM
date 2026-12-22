@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-stencilcam`) avec 366 tests exécutés sur un ordinateur : transforme les pastilles d'une couche de pâte en ouvertures de pochoir (réduites, arrondies, compensées du kerf du laser et vérifiées pour la libération de la pâte) et les écrit en G-code ou HP-GL. Il a une fenêtre (compilée avec `--features gui`) qui ouvre une couche de pâte et dessine les pastilles et les trajets de coupe, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
+**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-stencilcam`) avec 371 tests exécutés sur un ordinateur : transforme les pastilles d'une couche de pâte en ouvertures de pochoir (réduites, arrondies, compensées du kerf du laser et vérifiées pour la libération de la pâte) et les écrit en G-code ou HP-GL. Il a une fenêtre (compilée avec `--features gui`) qui ouvre une couche de pâte et dessine les pastilles et les trajets de coupe, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.0` |
 | Maturité | Fonctionnel |
-| Tests | 366 |
+| Tests | 371 |
 | Pile technique | Rust |
 | Sur du matériel réel | Non essayé : rien ici n'a fonctionné sur une machine |
 
@@ -52,7 +52,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 |---|---|---|
 | Cœur | 🟡 | transforme les pastilles d'une couche de pâte en ouvertures de pochoir (réduites, arrondies, compensées du kerf du laser et vérifiées pour la libération de la pâte) et les écrit en G-code ou HP-GL ; testé sur un ordinateur avec des entrées normales et abîmées, pas avec une collection de fichiers réels. |
 | Ligne de commande | 🟡 | `eh3d-stencilcam` exécute les mêmes fonctions que la bibliothèque et affiche le résultat ; chaque erreur revient sous forme de message et de code de sortie non nul. |
-| Tests | 🟡 | 366 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées, et un laser simulé avec une liaison qui perd et abîme des lignes au hasard (avec graine), renvois, arrêt sûr et reprise. |
+| Tests | 🟡 | 371 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées, et un laser simulé avec une liaison qui perd et abîme des lignes au hasard (avec graine), renvois, arrêt sûr et reprise. |
 | Sécurité | 🟡 | Rust sûr et simple (`forbid(unsafe_code)`) : rien ne panique sur les fichiers reçus et une mauvaise valeur est une erreur avec sa raison ; pas de revue indépendante. |
 | Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ouvrir ou déposer une couche de pâte, choisir le matériau, modifier les paramètres, voir les pastilles et les trajets de coupe (en rouge les ouvertures qui ne libéreront pas la pâte), zoom et déplacement, exporter ; sa logique est testée, mais elle n'a pas encore été compilée ni vue sur un écran. |
 | Matériel réel | 🔴 | Non essayé : rien ici n'a été exécuté sur une machine. |
@@ -63,7 +63,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 * **Les ouvertures** (`src/openings.rs`) : chaque pastille flashée dans la couche de pâte (rectangulaire, ronde ou oblongue, en millimètres quelles que soient les unités du fichier) est une ouverture ; elle est réduite du pourcentage du matériau et la ligne de coupe est rendue plus petite du kerf du laser pour que le trou ait la taille demandée. Un pochoir pour la face inférieure peut être inversé en miroir.
 * **Les rapports** (`src/openings.rs`) : le rapport d'aspect (le petit côté sur l'épaisseur de la feuille, au moins 1,5) et le rapport de surface (la surface de l'ouverture sur celle de ses parois, au moins 0,66) disent si la pâte quittera l'ouverture ; une ouverture qui échoue est signalée avec sa position et `convert` refuse d'écrire tant qu'on ne l'a pas regardée (ou `--force`).
 * **Les trajets** (`src/output.rs`, `src/profile.rs`) : rectangles arrondis, cercles et oblongs en trajets fermés dans l'ordre d'un parcours au plus proche ; G-code pour un laser à puissance constante, éteint pendant les déplacements, ou HP-GL à 40 unités au millimètre ; profils Mylar, Kapton et acier avec épaisseur, réduction, rayon de coin et kerf comme points de départ.
-* **Un pochoir incomplet n'est pas écrit :** `convert` refuse d'écrire le fichier quand la couche a des pastilles, des pistes ou des régions qui ne peuvent pas devenir des ouvertures (une région avec un trou ou un contour trop long et, avec `polygon_openings = no`, un polygone, une région qui n'est pas un rectangle ou une piste en biais), sauf avec `--force`. Sans aucune ouverture, `convert` n'écrit aucun fichier et se termine avec 2, même avec `--force`.
+* **Un pochoir incomplet n'est pas écrit :** `convert` refuse d'écrire le fichier quand la couche a des pastilles, des pistes ou des régions qui ne peuvent pas devenir des ouvertures (une région avec un trou ou un contour trop long et, avec `polygon_openings = no`, un polygone, une région qui n'est pas un rectangle ou une piste en biais), sauf avec `--force`. Sans aucune ouverture, `convert` n'écrit aucun fichier et se termine avec 1, même avec `--force`.
 * **Une couche peut-être coupée n'est pas écrite :** `convert` refuse aussi d'écrire quand le lecteur doute que les formes soient toute la couche ou aient sa taille (pas de commande de fin, unités supposées ou peut-être en pouces), sauf avec `--force` ; la fenêtre refuse de la même façon et n'écrit que si la case pour écrire quand même est cochée.
 * **La couche est lue depuis ses octets :** `--max-bytes N` refuse un fichier au-dessus de la limite (256 MiB par défaut) ; le texte qui n'est pas en UTF-8 est lu comme du Latin-1 avec un avertissement. Les avertissements et erreurs du lecteur sont affichés avec leur code stable et `--hide CODE[,CODE]` omet les avis de ces codes ; une erreur du lecteur compte comme une partie perdue de la couche, donc `convert` refuse sauf avec `--force`. Les ouvertures viennent de la couche telle qu'EH3D-GERBERVIEWER la compose : toutes les copies d'un step and repeat, la polarité claire retranchée, les ouvertures de bloc à chaque flash et les ouvertures avec leurs trous et leurs coins. Une pastille qui garde un trou, ou dont la forme n'est ni un rectangle, ni un cercle, ni un oblong, n'est pas une ouverture, et ce qui n'a pas pu être composé est une note, donc `convert` refuse d'écrire sauf avec `--force`. `--arc-tolerance MM` fixe la précision des arcs, et le refus d'un fichier trop grand est écrit dans la langue du système. Une couche avec deux unités différentes, un second format différent ou un mot écrit deux fois dans un bloc (`units-conflict`, `format-redefined`, `word-repeated`) est refusée de la même façon, et la fenêtre montre aussi ces lignes.
 * **La fenêtre avertit d'une couche dont elle doute :** quand le lecteur dit que la couche peut être coupée ou dans d'autres unités (pas de commande de fin, unités supposées, peut-être des pouces), ou que le fichier dit avec `.FileFunction` qu'il n'est pas une couche de pâte, un avertissement reste dans la barre d'état de la fenêtre ; le pochoir est tout de même calculé. `check` termine déjà une telle couche comme non concluante.
@@ -100,6 +100,7 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
 * **Pas de code unsafe :** `#![forbid(unsafe_code)]` dans la bibliothèque et le programme.
 * **Le G-code porte l'en-tête standard et un ordre plus rapide :** le fichier commence par des lignes de commentaire pour le générateur, les unités et la couche avec son SHA-256, un rectangle à angles vifs n'a pas de points répétés, et l'ordre des découpes est trouvé avec une grille, si bien que cent mille ouvertures sont ordonnées en un instant.
 * **Une attente après l'allumage du laser :** `--laser-wait SECONDES` écrit une attente `G4` après chaque `M3` pour que le laser soit à sa puissance avant que la tête ne bouge (0 par défaut : pas d'attente) ; les tests relisent le G-code avec le lecteur de la suite et ne trouvent aucun avertissement ni aucune coupe laser éteint. `--rapid MM_MIN` (ou `rapid_mm_min` dans `stencil.cfg`, de 100 à 100000, 0 par défaut : pas d'estimation) est la vitesse des déplacements laser éteint : `convert` affiche alors le temps estimé du travail en G-code (coupe, attente du laser et déplacements ; l'accélération de la machine n'est pas comptée).
+* **Le matériau et ses valeurs :** `--material mylar|kapton|steel` choisit le profil et `--thickness MM`, `--shrink PERCENT`, `--radius MM` et `--kerf MM` remplacent l'une de ses valeurs ; `--mirror` fait le pochoir de la face inférieure.
 * **Placer le pochoir sur la feuille :** `--origin X,Y` amène le coin inférieur gauche des ouvertures en X,Y et `--bed LARGEUR,HAUTEUR` refuse d'écrire quand la tête sortirait de la table, avec un point d'un contour ou, en G-code, avec le début d'une amorce d'entrée ou la fin d'une amorce de sortie ; sans elles, les coordonnées de la carte sont utilisées telles quelles. La fenêtre écrit le programme que `convert` écrit avec les mêmes valeurs : elle a parmi ses paramètres les amorces (aussi par forme), l'attente du laser, les passes, l'origine et la table, et laisse de côté une ouverture répétée au même endroit.
 * **Un tronçon droit d'entrée et de sortie sur chaque coupe :** le G-code peut entrer dans chaque contour par une droite tangente à son premier segment et en sortir par le prolongement du dernier (0,3 mm chacun par défaut, `--lead-in MM`, `--lead-out MM` ou `lead_in_mm` et `lead_out_mm` dans `stencil.cfg` ; 0 n'en écrit aucun et le programme est celui écrit sans tronçons). Le laser reste éteint pendant que la tête se rend au début de l'entrée, s'allume là (et attend, si on le demande) et s'éteint à la fin de la sortie. Les contours sont convexes et tournent dans le sens antihoraire : les deux tronçons sont donc hors de l'ouverture, sur la feuille qui est conservée ; aucun n'est écrit en HP-GL.
 * **Entrée et sortie selon la forme :** une ouverture ronde et une ouverture rectangulaire peuvent avoir leur propre entrée et sortie (`--lead-in-round MM`, `--lead-out-round MM`, `--lead-in-rect MM`, `--lead-out-rect MM` ou `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm` dans `stencil.cfg`, de 0 à 5 mm) ; celle qui n'est pas donnée est la générale `--lead-in` ou `--lead-out`, et une ouverture oblongue utilise toujours les générales. L'estimation du temps compte celles de chaque forme. Voir `docs/leads-by-form.md`.
@@ -121,71 +122,20 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
 
 ## 🔌 Interfaces
 
-La bibliothèque est `eh3d_stencilcam` (`use eh3d_stencilcam::...`) ; la ligne de commande est `eh3d-stencilcam`. Les commandes sont celles-ci ; chacune affiche son résultat sur la sortie standard et signale une erreur sur la sortie d'erreur avec un code de sortie non nul. Il n'y a pas d'accès réseau.
+La bibliothèque est `eh3d_stencilcam` (`use eh3d_stencilcam::...`) ; la ligne de commande est `eh3d-stencilcam`. Les commandes sont celles-ci ; chacune affiche son résultat sur la sortie standard et signale une erreur sur la sortie d'erreur avec un code de sortie non nul. Rien ne passe par le réseau sauf si le mode serveur est demandé (voir Configuration).
 
 ```text
-EH3D-STENCILCAM/
-├── src/
-│   ├── cli_args.rs                              les arguments de la ligne de commande, le même fichier dans chaque petit utilitaire
-│   ├── config.rs                                le fichier de réglages : l'entrée et la sortie des coupes et l'attente du laser
-│   ├── crib.rs                                  la largeur de coupe et les feuilles, depuis les tables CSV du gestionnaire
-│   ├── dxf_in.rs                                lit un dessin (DXF) : les cercles et les rectangles deviennent des ouvertures, le reste est une note
-│   ├── dxf_out.rs                               écrit les ouvertures en dessin (DXF) de cercles et de rectangles
-│   ├── eh3dfile.rs                              le projet .eh3d : les couches de pâte du travail entrent, les pochoirs vont dans leur branche
-│   ├── gui.rs                                   la fenêtre (egui, avec la fonctionnalité gui) : dessine l'état et transmet ce que fait la personne
-│   ├── lang.rs                                  les mots de la fenêtre dans les huit langues
-│   ├── layer.rs                                 lit une couche depuis des octets et montre ce que dit le lecteur par son code
-│   ├── lib.rs                                   la bibliothèque : ce que chaque commande utilise
-│   ├── main.rs                                  la ligne de commande
-│   ├── openings.rs                              une partie de la logique
-│   ├── output.rs                                une partie de la logique
-│   ├── polygon.rs                               ouvertures qui suivent un polygone ou une piste en biais
-│   ├── profile.rs                               une partie de la logique
-│   ├── sim.rs                                   un laser et une liaison simulés : lignes perdues, renvois, arrêt sûr et reprise
-│   ├── unite.rs                                 réunit les formes d'un flash de macro en une pastille
-│   └── window.rs                                l'état de la fenêtre sans écran : couche, matériau, paramètres, coupes, export et état
-├── tests/
-│   ├── fuzz.rs                                  tests à graine fixe : fichiers abîmés, coupures et nombres étranges
-│   ├── dxf.rs                                   tests du dessin DXF, de la vitesse, de l'échelle du laser et des passes de la coupe
-│   ├── estimate.rs                              tests du temps estimé d'un travail et de la vitesse rapide des réglages
-│   ├── lead_forms.rs                            tests de l'entrée et de la sortie selon la forme de l'ouverture et de leurs réglages
-│   ├── leads.rs                                 tests de l'entrée et de la sortie droites des coupes et du fichier de réglages
-│   ├── reading.rs                               tests de lecture des fichiers : la limite de taille, le texte non UTF-8, les avis par code
-│   ├── readme.rs                                tests qui exécutent ce que promettent le README et les scripts run
-│   ├── stencil.rs                               tests de la bibliothèque et de la ligne de commande
-│   ├── strict.rs                                tests de la ligne de commande : options et mots qu'elle ne connaît pas
-│   ├── atomic_write.rs                          tests de l'écriture par un fichier temporaire renommé
-│   ├── window_cli.rs                            tests qu'une compilation sans la fonctionnalité gui reste une ligne de commande
-│   ├── window_config.rs                         tests qui comparent la fenêtre et la commande : réglages, ponts, dessin
-│   ├── reqs.rs                                  tests du registre des exigences
-│   ├── shape_open.rs                            tests des ouvertures depuis les pastilles macro, régions et pistes sur un axe
-│   ├── ratio_limits.rs                          tests des limites de rapport, de leurs raisons et du code de sortie 1
-│   ├── crib_kerf.rs                             tests de la largeur de coupe depuis le CSV, ses limites et les tables abîmées
-│   ├── sheets.rs                                tests des feuilles du gestionnaire : lecteur, options, réglages et fenêtre
-│   ├── dxf_out.rs                               tests du dessin des ouvertures : relecture, jamais sur un fichier existant
-│   ├── project.rs                               tests du projet : branches, périmé, ligne de commande, fenêtre et feuilles
-│   └── unite.rs                                 tests des pastilles à plusieurs formes réunies
-├── examples/
-│   ├── paste.gtp                                un exemple pour essayer le programme
-│   └── paste.dxf                                les mêmes pastilles en dessin (DXF)
-├── docs/
-│   ├── NOT_YET.md                               de bonnes idées hors de cette version, avec pourquoi et quand
-│   ├── REQUIREMENTS.md                          le registre des exigences : état, preuve et test de chacune
-│   ├── SCOPE.md                                 à quoi il sert, ce qu'il ne fera pas et ce qu'il ne décide jamais
-│   ├── STATUS.md                                ce qui existe, ce qui manque et ce qui reste ouvert
-│   ├── leads-by-form.md                         entrée et sortie selon la forme, avec des valeurs calculées
-│   ├── architecture.json                        données de l'image d'Architecture
-│   └── structure.json                           données de l'image de Structure
-├── tools/                                       contrôle de la CI et du README et outils d'images
-├── images/                                      bannière et images d'Architecture et de Structure du dépôt
-├── .github/                                     workflows de CI et de publication, modèles d'issues et de pull requests
-├── eh3d.project.json                            manifeste : version, rôle, maturité et commande de compilation
-├── Cargo.toml Cargo.lock                        le workspace et ses dépendances verrouillées
-├── rust-toolchain.toml                          la toolchain Rust épinglée
-├── CHANGELOG.md                                 ce qui a changé dans chaque version
-├── AGENTS.md                                    les règles pour qui modifie le dépôt
-├── SECURITY.md SUPPORT.md                       signaler une vulnérabilité et poser des questions
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   contribuer, code de conduite et licence
+eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
+                [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
+                [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--force] [--create | --overwrite] [--to-server]
+eh3d-stencilcam check LAYER.gtp|DRAWING.dxf [--material ...] [--thickness MM] [--shrink PERCENT] [--min-web MM] [--sheet-file SHEETS.csv --sheet NAME] [--min-aspect N] [--min-area N] [--region-fit PERCENT] [--json [--to-server]]
+eh3d-stencilcam project info FILE.eh3d
+eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]
+eh3d-stencilcam config
+eh3d-stencilcam server [status] [--config FILE]
+eh3d-stencilcam [gui] [LAYER.gtp]
+eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
 ```
 
 **Le projet de la suite.** Un fichier `.eh3d` contient une branche par programme. `project info FICHIER.eh3d` montre les couches du travail (la branche `manufacturing/`, un paquet `.eh3dproj`) et les pochoirs gardés dans le projet ; `project convert FICHIER.eh3d [--layer NOM] [--plt]` transforme chaque couche de pâte du travail (ou celle nommée) en pochoir, avec les mêmes options et les mêmes refus que `convert`, et le garde uniquement dans la branche `stencilcam/`, avec une copie de la couche et le contenu de la branche d'où elle vient. Si le travail change ensuite, `project info` signale que les pochoirs sont périmés et se termine avec 1. Dans la fenêtre, un `.eh3d` déposé ouvre les couches de pâte de son travail (la face du dessus et celle du dessous se choisissent dans une liste) et le pochoir est enregistré dans le projet, et une table de feuilles (`.csv`, déposée ou ouverte par son bouton) propose ses feuilles dans une liste. Quand l'enregistrement retirerait une signature du projet ou de sa branche, la fenêtre demande d'abord et n'écrit rien sans accord. La fenêtre n'écrit pas par-dessus un projet qu'un autre programme a enregistré depuis qu'il y a été ouvert ou enregistré, même s'il l'a été pendant qu'une question attendait : elle le dit et propose de relire le projet (avec la même couche si le travail l'a encore), d'en enregistrer une copie sous un autre nom avec le pochoir, ou de fermer. La commande `project convert` le vérifie aussi : si un autre programme enregistre le projet pendant la préparation des pochoirs, rien n'est écrit par-dessus.
@@ -212,7 +162,7 @@ Pour prendre une capture de la fenêtre sans l'ouvrir à la main, lancez-la avec
 
 ## 🧪 Tests
 
-La suite compte 366 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
+La suite compte 371 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilation et publication
 
@@ -249,6 +199,7 @@ EH3D-STENCILCAM/
 │   ├── output.rs                                une partie de la logique
 │   ├── polygon.rs                               ouvertures qui suivent un polygone ou une piste en biais
 │   ├── profile.rs                               une partie de la logique
+│   ├── server.rs                                le mode serveur : le résultat du programme conservé sur le serveur EH3D comme artefact
 │   ├── sim.rs                                   un laser et une liaison simulés : lignes perdues, renvois, arrêt sûr et reprise
 │   ├── unite.rs                                 réunit les formes d'un flash de macro en une pastille
 │   └── window.rs                                l'état de la fenêtre sans écran : couche, matériau, paramètres, coupes, export et état
@@ -272,10 +223,19 @@ EH3D-STENCILCAM/
 │   ├── sheets.rs                                tests des feuilles du gestionnaire : lecteur, options, réglages et fenêtre
 │   ├── dxf_out.rs                               tests du dessin des ouvertures : relecture, jamais sur un fichier existant
 │   ├── project.rs                               tests du projet : branches, périmé, ligne de commande, fenêtre et feuilles
-│   └── unite.rs                                 tests des pastilles à plusieurs formes réunies
+│   ├── unite.rs                                 tests des pastilles à plusieurs formes réunies
+│   ├── cli.rs                                   tests de la ligne de commande : ce qui est refusé, ce qui est écrit et les codes de sortie
+│   ├── generated_gcode.rs                       tests qui relisent le G-code écrit et le parcourent strictement
+│   ├── more.rs                                  autres tests : les matériaux, la lecture d'une couche et les coupes
+│   ├── placement.rs                             tests de `--origin` et `--bed` : où va le pochoir sur la feuille
+│   ├── polygon.rs                               tests des ouvertures qui suivent un polygone ou une piste en biais
+│   ├── private_corpus.rs                        tests des lecteurs sur une collection privée de fichiers d'exemple désignée par EH3D_CORPUS
+│   ├── webs.rs                                  tests des ponts entre ouvertures, des ouvertures répétées, de la pâte contenue et de `check --json`
+│   └── window_program.rs                        tests que la fenêtre écrit le même programme que `convert` avec les mêmes valeurs
 ├── examples/
 │   ├── paste.gtp                                un exemple pour essayer le programme
-│   └── paste.dxf                                les mêmes pastilles en dessin (DXF)
+│   ├── paste.dxf                                les mêmes pastilles en dessin (DXF)
+│   └── stencil.cfg                              le fichier de réglages avec chaque valeur par défaut, comme l'imprime `eh3d-stencilcam config`
 ├── docs/
 │   ├── NOT_YET.md                               de bonnes idées hors de cette version, avec pourquoi et quand
 │   ├── REQUIREMENTS.md                          le registre des exigences : état, preuve et test de chacune
@@ -283,7 +243,8 @@ EH3D-STENCILCAM/
 │   ├── STATUS.md                                ce qui existe, ce qui manque et ce qui reste ouvert
 │   ├── leads-by-form.md                         entrée et sortie selon la forme, avec des valeurs calculées
 │   ├── architecture.json                        données de l'image d'Architecture
-│   └── structure.json                           données de l'image de Structure
+│   ├── structure.json                           données de l'image de Structure
+│   └── THIRD_PARTY_NOTICES                      les mentions des tiers : les crates avec lesquelles le programme est construit et leurs licences
 ├── tools/                                       contrôle de la CI et du README et outils d'images
 ├── images/                                      bannière et images d'Architecture et de Structure du dépôt
 ├── .github/                                     workflows de CI et de publication, modèles d'issues et de pull requests
@@ -333,6 +294,7 @@ Le README et les textes existent en anglais, espagnol, français, italien, allem
 * [Pas encore](docs/NOT_YET.md): de bonnes idées laissées de côté dans cette version.
 * [Règles pour modifier le dépôt](AGENTS.md): les règles pour qui modifie le dépôt.
 * [Données d'architecture et de structure](docs/architecture.json) : les données qui servent à dessiner les deux images.
+* [Mentions des tiers](docs/THIRD_PARTY_NOTICES) : les crates avec lesquelles le programme est construit, leurs licences et leurs mentions de droit d'auteur.
 
 ## 🤝 Contribuer et communauté
 

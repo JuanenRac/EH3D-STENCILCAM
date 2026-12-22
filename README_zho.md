@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 366 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 371 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.0` |
 | 成熟度 | 可用 |
-| 测试 | 366 |
+| 测试 | 371 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-stencilcam` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 366 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
+| 测试 | 🟡 | 371 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入锡膏层、选择材料、编辑参数、查看焊盘和切割路径（锡膏无法脱出的开口为红色）、缩放和平移、导出；其逻辑已测试，但尚未构建，也尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -63,7 +63,7 @@ GPL-3.0-or-later - see LICENSE
 * **开口**（`src/openings.rs`）：锡膏层中每个闪现的焊盘（矩形、圆形或长圆形，无论文件单位如何一律用毫米）都是一个开口；按材料的百分比缩小，并按激光切缝缩小切割线，使孔达到要求的尺寸。底面钢网可以镜像。
 * **比例**（`src/openings.rs`）：长宽比（短边除以板厚，至少 1.5）和面积比（开口面积除以孔壁面积，至少 0.66）决定锡膏能否脱模；不合格的开口会连同位置一起报告，在查看之前（或使用 `--force`）`convert` 拒绝写出。
 * **路径**（`src/output.rs`、`src/profile.rs`）：倒圆的矩形、圆和长圆按最近优先的顺序组成闭合路径；激光用恒定功率的 G 代码，移动时关闭激光，或每毫米 40 单位的 HP-GL；Mylar、Kapton 和钢的配置（厚度、缩小、圆角半径和切缝）仅作为起点。
-* **不会写出不完整的钢网：** 当图层中有无法变成开口的焊盘、走线或区域（带孔的区域或过长的轮廓，以及在 `polygon_openings = no` 时的多边形、不是矩形的区域、斜向走线）时，除非给出 `--force`，否则 `convert` 拒绝写出文件。没有任何开孔时，即使加上 `--force`，`convert` 也不写任何文件，并以 2 结束。
+* **不会写出不完整的钢网：** 当图层中有无法变成开口的焊盘、走线或区域（带孔的区域或过长的轮廓，以及在 `polygon_openings = no` 时的多边形、不是矩形的区域、斜向走线）时，除非给出 `--force`，否则 `convert` 拒绝写出文件。没有任何开孔时，即使加上 `--force`，`convert` 也不写任何文件，并以 1 结束。
 * **可能被截断的图层不会写出：** 当读取器怀疑形状不是整个图层或尺寸不对时（没有结束命令、单位为推测或可能是英寸），除非给出 `--force`，否则 `convert` 也会拒绝写出；窗口同样会拒绝，只有勾选强制输出的复选框时才会写出。
 * **图层从字节读取：** `--max-bytes N` 会拒绝超过上限（默认 256 MiB）的文件；非 UTF-8 的文本按 Latin-1 读取并给出警告。读取器的警告和错误连同稳定的代码一起输出，`--hide CODE[,CODE]` 可省略这些代码的提示；读取器的错误算作图层丢失了一部分，因此除非给出 `--force`，否则 `convert` 拒绝写出。开口来自按 EH3D-GERBERVIEWER 合成后的图层：步进重复的每个副本、扣除后的清除极性、每次闪绘处的块光圈，以及带孔和棱角的光圈。仍带有孔的焊盘，或既非矩形、圆形也非长圆形的形状，不会成为开口；无法合成的内容会记为说明，因此除非给出 `--force`，`convert` 拒绝写出。 `--arc-tolerance MM` 设定圆弧的跟随精度，文件过大时的拒绝信息使用系统语言显示。含有两种不同单位、第二个不同的格式，或同一程序段内重复字的图层（`units-conflict`、`format-redefined`、`word-repeated`）同样会被拒绝，窗口也会显示这些行。
 * **窗口会对存疑的图层发出警告：** 当读取器指出图层可能被截断或使用其他单位（没有结束命令、单位为推测、可能是英寸），或文件通过 `.FileFunction` 声明自己不是锡膏层时，窗口状态栏会保留一条警告；钢网仍会照常计算。`check` 已将这样的图层作为无法定论结束。
@@ -100,6 +100,7 @@ EH3D-STENCILCAM 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **没有 unsafe 代码：** 库和程序中都有 `#![forbid(unsafe_code)]`。
 * **G 代码带有标准文件头，排序也更快：** 文件以生成器、单位以及图层及其 SHA-256 的注释行开头，尖角矩形没有重复的点，切割顺序用网格求得，因此十万个开口也能瞬间排好。
 * **激光点亮后的等待:** `--laser-wait 秒数` 在每个 `M3` 之后写入 `G4` 等待,使激光在机头移动之前达到功率(默认为0:不等待);测试用套件的读取器重新读取G-code,找不到任何警告,也没有激光关闭时的切削。 `--rapid MM_MIN`（也可在 `stencil.cfg` 中用 `rapid_mm_min`，范围 100 到 100000，默认 0：不估算）是关闭激光时的移动速度：此时 `convert` 会打印 G-code 作业的预计时间（切割、等待激光和移动；不计机器的加减速）。
+* **材料及其数值：** `--material mylar|kapton|steel` 选择材料配置，`--thickness MM`、`--shrink PERCENT`、`--radius MM` 和 `--kerf MM` 替换其中一个数值；`--mirror` 生成底面的钢网。
 * **把钢网放到板材上：** `--origin X,Y` 把开口的左下角移到 X,Y，`--bed 宽,高` 在机头会离开工作台时拒绝写出：轮廓上的点，或在 G-code 中引入线的起点和引出线的终点；不给出时按电路板的坐标原样使用。窗口在相同的数值下写出与 `convert` 相同的程序：参数中有引入线和引出线（也可按形状设置）、激光等待时间、切割次数、原点和工作台，并略去同一位置重复的开口。
 * **每次切割都有直线引入段和引出段：** G-code 可沿与轮廓第一段相切的直线进入每条轮廓，并沿最后一段的延长线离开（默认各 0.3 mm，`--lead-in MM`、`--lead-out MM`，或 `stencil.cfg` 中的 `lead_in_mm` 和 `lead_out_mm`；0 表示不写，程序与不带引入引出段时写出的相同）。机头前往引入段起点时激光保持关闭，在该处点亮（如有要求则等待），并在引出段末端关闭。轮廓是凸的并按逆时针方向运行，因此两段都位于开口之外、保留下来的薄片上；HP-GL 中不写这两段。
 * **按形状设置引入段和引出段：** 圆形开口和矩形开口可以有各自的引入段和引出段（`--lead-in-round MM`, `--lead-out-round MM`, `--lead-in-rect MM`, `--lead-out-rect MM`，或 `stencil.cfg` 中的 `lead_in_round_mm`, `lead_out_round_mm`, `lead_in_rect_mm`, `lead_out_rect_mm`，范围 0 到 5 毫米）；未给出的取通用的 `--lead-in` 或 `--lead-out`，长圆形开口始终使用通用值。时间估算按各形状的值计算。参见 `docs/leads-by-form.md`。
@@ -121,71 +122,20 @@ EH3D-STENCILCAM 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 
 ## 🔌 接口
 
-库为 `eh3d_stencilcam`（`use eh3d_stencilcam::...`），命令行为 `eh3d-stencilcam`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。没有网络访问。
+库为 `eh3d_stencilcam`（`use eh3d_stencilcam::...`），命令行为 `eh3d-stencilcam`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。除非要求使用服务器模式（见“配置”一节），否则不会使用网络。
 
 ```text
-EH3D-STENCILCAM/
-├── src/
-│   ├── cli_args.rs                              命令行参数：每个小工具中的同一个文件
-│   ├── config.rs                                设置文件：切割的引入段和引出段以及激光等待
-│   ├── crib.rs                                  从工具库的 CSV 表读取激光切缝宽度和板材
-│   ├── dxf_in.rs                                读取图纸（DXF）：圆和矩形成为开口，其余只作提示
-│   ├── dxf_out.rs                               把开口写成由圆和矩形组成的图纸（DXF）
-│   ├── eh3dfile.rs                              .eh3d 项目：读入作业的锡膏层，钢网存入自己的分支
-│   ├── gui.rs                                   窗口（egui，gui 特性）：绘制状态并传递用户的操作
-│   ├── lang.rs                                  窗口的文字（八种语言）
-│   ├── layer.rs                                 从字节读取图层，并按代码显示读取器的提示
-│   ├── lib.rs                                   库：每个命令所使用的部分
-│   ├── main.rs                                  命令行
-│   ├── openings.rs                              逻辑的一部分
-│   ├── output.rs                                逻辑的一部分
-│   ├── polygon.rs                               沿多边形或斜向走线的开口
-│   ├── profile.rs                               逻辑的一部分
-│   ├── sim.rs                                   模拟激光器与链路：丢行、重发、安全停止和续传
-│   ├── unite.rs                                 把宏的一次闪光中的图形合并为一个焊盘
-│   └── window.rs                                无需屏幕的窗口状态：层、材料、参数、切割、导出和状态
-├── tests/
-│   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
-│   ├── dxf.rs                                   DXF 图纸、速度、激光功率刻度和切割遍数的测试
-│   ├── estimate.rs                              作业预计时间和设置中快速移动速度的测试
-│   ├── lead_forms.rs                            按开口形状设置引入段和引出段及其设置的测试
-│   ├── leads.rs                                 切割直线引入段和引出段以及设置文件的测试
-│   ├── reading.rs                               文件读取测试：大小限制、非 UTF-8 文本、按代码的提示
-│   ├── readme.rs                                运行 README 和 run 脚本所承诺内容的测试
-│   ├── stencil.rs                               库和命令行的测试
-│   ├── strict.rs                                命令行测试：它不认识的选项和词
-│   ├── atomic_write.rs                          经改名的临时文件写入的测试
-│   ├── window_cli.rs                            测试没有 gui 特性的构建仍然只是命令行
-│   ├── window_config.rs                         比较窗口与命令的测试：设置、连桥、图纸
-│   ├── reqs.rs                                  需求登记表的测试
-│   ├── shape_open.rs                            宏焊盘、区域和沿轴走线生成开口的测试
-│   ├── ratio_limits.rs                          比值下限、其原因和退出码 1 的测试
-│   ├── crib_kerf.rs                             从工具库 CSV 读取切缝宽度、其限制和损坏表格的测试
-│   ├── sheets.rs                                工具库板材的测试：读取、选项、设置和窗口
-│   ├── dxf_out.rs                               开口图纸的测试：回读，绝不覆盖已有文件
-│   ├── project.rs                               项目测试：分支、过期、命令行、窗口和薄片
-│   └── unite.rs                                 多图形焊盘合并为一个开口的测试
-├── examples/
-│   ├── paste.gtp                                试用的示例
-│   └── paste.dxf                                同样的焊盘，以图纸（DXF）形式给出
-├── docs/
-│   ├── NOT_YET.md                               本版本暂不包含的好想法及其原因和时机
-│   ├── REQUIREMENTS.md                          需求登记表：每项的状态、证据和测试
-│   ├── SCOPE.md                                 用途、不做什么以及永远不由它决定的事
-│   ├── STATUS.md                                已有的、缺少的和仍未决定的
-│   ├── leads-by-form.md                         按形状设置引入段和引出段，附计算示例
-│   ├── architecture.json                        架构图数据
-│   └── structure.json                           结构图数据
-├── tools/                                       CI 和 README 检查及绘图工具
-├── images/                                      横幅图以及架构和仓库结构图片
-├── .github/                                     CI 与发布工作流、Issue 和 PR 模板
-├── eh3d.project.json                            清单：版本、角色、成熟度和构建命令
-├── Cargo.toml Cargo.lock                        工作区及其锁定的依赖
-├── rust-toolchain.toml                          固定的 Rust 工具链
-├── CHANGELOG.md                                 每个版本的变更
-├── AGENTS.md                                    修改本仓库的人需要遵守的规则
-├── SECURITY.md SUPPORT.md                       如何报告漏洞及在哪里提问
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   参与贡献、行为准则和许可证
+eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
+                [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
+                [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--force] [--create | --overwrite] [--to-server]
+eh3d-stencilcam check LAYER.gtp|DRAWING.dxf [--material ...] [--thickness MM] [--shrink PERCENT] [--min-web MM] [--sheet-file SHEETS.csv --sheet NAME] [--min-aspect N] [--min-area N] [--region-fit PERCENT] [--json [--to-server]]
+eh3d-stencilcam project info FILE.eh3d
+eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]
+eh3d-stencilcam config
+eh3d-stencilcam server [status] [--config FILE]
+eh3d-stencilcam [gui] [LAYER.gtp]
+eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
 ```
 
 **套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支，即一个 `.eh3dproj` 包）的图层和项目中保存的钢网；`project convert FILE.eh3d [--layer NAME] [--plt]` 用与 `convert` 相同的选项和拒绝条件，把作业的每个锡膏层（或指定的图层）转换为钢网，并连同该图层的副本和来源分支的内容只保存到 `stencilcam/` 分支。之后作业如有改动，`project info` 会提示钢网已过期，并以 1 结束。在窗口中，拖入 `.eh3d` 会打开其作业的锡膏层（顶面和底面从列表中选择），钢网可保存回项目；薄片表（`.csv`，拖入或用按钮打开）以列表方式提供薄片。当保存会移除项目或其分支的签名时，窗口会先询问，不同意则什么也不写。自在窗口中打开或保存之后被另一个程序保存过的工程不会被覆盖（在等待确认期间被保存也一样）：窗口会提示，并可选择重新读取工程（若作业中仍有同一层则使用该层）、以其他名称保存一个包含该钢网的副本，或关闭。命令 `project convert` 同样会检查：如果在生成钢网期间有其他程序保存了项目，则不会覆盖写入任何内容。
@@ -212,7 +162,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ## 🧪 测试
 
-测试套件有 366 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 371 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -249,6 +199,7 @@ EH3D-STENCILCAM/
 │   ├── output.rs                                逻辑的一部分
 │   ├── polygon.rs                               沿多边形或斜向走线的开口
 │   ├── profile.rs                               逻辑的一部分
+│   ├── server.rs                                服务器模式：把程序的结果作为产物保存到 EH3D 服务器
 │   ├── sim.rs                                   模拟激光器与链路：丢行、重发、安全停止和续传
 │   ├── unite.rs                                 把宏的一次闪光中的图形合并为一个焊盘
 │   └── window.rs                                无需屏幕的窗口状态：层、材料、参数、切割、导出和状态
@@ -272,10 +223,19 @@ EH3D-STENCILCAM/
 │   ├── sheets.rs                                工具库板材的测试：读取、选项、设置和窗口
 │   ├── dxf_out.rs                               开口图纸的测试：回读，绝不覆盖已有文件
 │   ├── project.rs                               项目测试：分支、过期、命令行、窗口和薄片
-│   └── unite.rs                                 多图形焊盘合并为一个开口的测试
+│   ├── unite.rs                                 多图形焊盘合并为一个开口的测试
+│   ├── cli.rs                                   命令行测试：什么被拒绝、写出什么以及退出码
+│   ├── generated_gcode.rs                       读回写出的 G-code 并严格走一遍的测试
+│   ├── more.rs                                  更多测试：材料、层的读取和切割
+│   ├── placement.rs                             `--origin` 和 `--bed` 的测试：钢网在板材上的位置
+│   ├── polygon.rs                               沿多边形或斜向走线的开口的测试
+│   ├── private_corpus.rs                        用 EH3D_CORPUS 指定的私有样本文件集测试读取器
+│   ├── webs.rs                                  开口之间的桥、重复的开口、容纳的锡膏量和 `check --json` 的测试
+│   └── window_program.rs                        窗口用相同数值写出与 `convert` 相同程序的测试
 ├── examples/
 │   ├── paste.gtp                                试用的示例
-│   └── paste.dxf                                同样的焊盘，以图纸（DXF）形式给出
+│   ├── paste.dxf                                同样的焊盘，以图纸（DXF）形式给出
+│   └── stencil.cfg                              包含所有默认值的设置文件，与 `eh3d-stencilcam config` 的输出相同
 ├── docs/
 │   ├── NOT_YET.md                               本版本暂不包含的好想法及其原因和时机
 │   ├── REQUIREMENTS.md                          需求登记表：每项的状态、证据和测试
@@ -283,7 +243,8 @@ EH3D-STENCILCAM/
 │   ├── STATUS.md                                已有的、缺少的和仍未决定的
 │   ├── leads-by-form.md                         按形状设置引入段和引出段，附计算示例
 │   ├── architecture.json                        架构图数据
-│   └── structure.json                           结构图数据
+│   ├── structure.json                           结构图数据
+│   └── THIRD_PARTY_NOTICES                      第三方声明：构建程序所用的 crate 及其许可证
 ├── tools/                                       CI 和 README 检查及绘图工具
 ├── images/                                      横幅图以及架构和仓库结构图片
 ├── .github/                                     CI 与发布工作流、Issue 和 PR 模板
@@ -333,6 +294,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 * [暂不包含](docs/NOT_YET.md)： 本版本暂不包含的好想法。
 * [修改仓库的规则](AGENTS.md)： 修改本仓库的人需要遵守的规则。
 * [架构与结构数据](docs/architecture.json)：绘制两张图所用的数据。
+* [第三方声明](docs/THIRD_PARTY_NOTICES)：构建程序所用的 crate、它们的许可证和版权声明。
 
 ## 🤝 参与贡献与社区
 
