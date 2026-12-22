@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - Threat model and tidier CI
+
 ### Added
 
 - **A threat model** (`docs/THREAT_MODEL.md`, linked from the README files in the eight languages and listed in the Repository Structure): what the program protects, what it does not trust, the entry points (the layer and the drawing with their limits, the tables, the checks of the paste, the program for the laser and the bed, the writing of the output, the project and the link to the server), the controls that stand and what stays open, among it that no stencil has been cut with the output, that the bed is optional and that the temporary file of the write has a fixed name.
