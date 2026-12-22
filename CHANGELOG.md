@@ -6,6 +6,20 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **The workflows are checked by zizmor, as advice:** `.github/workflows/zizmor.yml` calls the shared reusable workflow, pinned by its full commit; only a finding of high severity fails the run, and everything from low severity up is listed in the summary of the run.
+
+- **A clone of a sibling repository is tried again, three times, when the network fails:** the steps of the workflows that clone or fetch a sibling (or the tool of the third-party notices) wait a few seconds and try again before they fail, so that a runner that is slow to reach GitHub does not turn the run red.
+
+- **The Rust job says when the tests leave folders in the temporary folder:** a last step on Linux counts the folders named `eh3d*` or `p3dp_cli_*` that remain and writes a warning; it never fails the job.
+
+- **A `release-checked` profile:** the release build with the checks of overflow on (`cargo test --profile release-checked`), so that an integer that overflows is a panic and not a wrap; the profile of the shipped release is unchanged.
+
+- **`build-test.sh` and `build-test.bat`:** a build that is checked and not kept (`cargo build --release --locked` and `cargo test --no-run --locked`); they never change the version, the manifest or the CHANGELOG.
+
+- **The shared checkers carry the e-mail of the author in their header** (`tools/status_lights.py` and `tools/universal_readme_check.py`), as the other tools do; the body of both is unchanged.
+
+- **The help of the command line names `polygon_openings` and the keys of the server:** `--help` lists `--polygons` and `--no-polygons`, `polygon_openings`, `sheet_file`, `sheet_name` and the seven `server_*` keys among the settings that `--config` reads.
+
 - **The openings that follow a polygon or a track at an angle are on by default, and complete (changes what is cut):** `polygon_openings` is now `yes` in `stencil.cfg`, in `config` and in the example, so a region that is not a rectangle and a track at an angle are cut along their outline instead of being a note that leaves the stencil incomplete; `polygon_openings = no` or the new `--no-polygons` leaves them out as before, and `--polygons` asks for them over a file that says no (the two options together are an error). The plain rules of the library (`ShapeRules::default()`, `from_gerber`) still leave them a note, so a caller that reads only the openings loses nothing without a word. What was missing is done: `check` measures the ratios of a polygon with its narrowest width (rotating calipers over its hull, never more than 4 x area / perimeter), its area and its edge, so a polygon that will not release the paste is a reason like any other opening (numbered after the openings, in `--json` as `polygons` and `weak_polygons`) and no longer makes the check inconclusive; the window shows the outline, cuts it, measures it, mirrors it with the pads and writes it; and a drawing (`.dxf`) holds it as a closed polyline of its corners, which the reader of drawings takes back as a polygon (a polyline that is open or has an arc is still a note). `polygon::shown`, `ratios`, `weak_with`, `paste_ul`, `mirrored_with`, `dxf_out::to_dxf_with_polygons`, `dxf_in::from_dxf_rules` and `openings::check_json_with_polygons` are new. The web between a polygon and another opening is not measured and its corners are sharp. With 4 new tests in `tests/polygon.rs` (and 2 changed) and 1 in the window (the ratios, the shrink, the mirror, the drawing that reads back, the command line with the options and the file of settings). Checked on synthetic layers only; no laser has cut one.
 
 - The README now starts with the name and e-mail of the author.
