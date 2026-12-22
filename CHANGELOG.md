@@ -24,6 +24,10 @@ All notable changes to this project are documented here.
 
 - The Repository Structure (text tree and picture) lists the server module, the sample settings file, the third-party notices and every test file, and the README files link the third-party notices.
 
+- The README files say that `convert` ends with 1, not 2, when the layer has no opening at all, and that nothing goes over the network unless the server mode is asked for.
+
+- The status page names the tags of the sibling repositories that the workflows take.
+
 ## [0.2.0] - Openings can follow a polygon or a track at an angle, off by default
 
 - **The exit codes follow the one convention of the suite (changes exit codes):** a check that did not pass (an opening that will not release the paste, a layer that cannot all become openings, a part that could not be looked at, an out-of-date project) now ends with 1, it was 2; a mistake in what was asked (an unknown command, option or setting, a value that does not make sense or something a command needs that is missing) now ends with 2, it was 1; a file that cannot be read or written stays 1. A script that tests for 1 or 2 must be changed. The help, the settings example, the README files in the eight languages, the requirements and the tests say and check the new codes. Checked with the tests of the command line only; no laser was driven.
