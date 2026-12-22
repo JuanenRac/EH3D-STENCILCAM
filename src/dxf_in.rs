@@ -59,6 +59,9 @@ pub fn is_drawing(name: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
 }
 
+/// What a drawing gives: its openings, its polygons and what could not become an opening (each with its reason).
+pub type Drawn = (Vec<Opening>, Vec<crate::polygon::Ring>, Vec<String>);
+
 /// The openings of a drawing and what could not become one.
 pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
     from_dxf_rules(text, false).map(|(openings, _, notes)| (openings, notes))
@@ -66,10 +69,7 @@ pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
 
 /// The openings of a drawing, its polygons and what could not become an opening. With `polygon_openings` a closed polyline of three corners or more that is not a rectangle along the
 /// axes (and has no arc) is a polygon, a ring that is counterclockwise with its first corner not repeated; without it such a polyline is a note, as it is in [`from_dxf`].
-pub fn from_dxf_rules(
-    text: &str,
-    polygon_openings: bool,
-) -> Result<(Vec<Opening>, Vec<crate::polygon::Ring>, Vec<String>), String> {
+pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, String> {
     let mut lines = text.lines();
     let mut pairs: Vec<(i64, String)> = Vec::new();
     while let Some(code) = lines.next() {

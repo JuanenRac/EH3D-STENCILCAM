@@ -439,7 +439,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let drawing = is_drawing(&layer);
     // whether the reader doubts that the shapes are the whole layer, or that they have this size
     let mut doubted = false;
-    let mut polygons: Vec<eh3d_stencilcam::polygon::Ring> = Vec::new();
+    let mut polygons: Vec<eh3d_stencilcam::polygon::Ring>;
     let (mut openings, mut notes, reader_notes, reader_errors) = if drawing {
         let text = String::from_utf8_lossy(&bytes);
         let (o, rings, n) =
