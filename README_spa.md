@@ -241,6 +241,7 @@ EH3D-STENCILCAM/
 │   ├── REQUIREMENTS.md                          el registro de requisitos: estado, evidencia y la prueba de cada uno
 │   ├── SCOPE.md                                 para qué sirve, qué no hará y qué no decide nunca
 │   ├── STATUS.md                                qué existe, qué falta y qué sigue abierto
+│   ├── THREAT_MODEL.md                          el modelo de amenazas: qué se protege y de qué no se fía
 │   ├── leads-by-form.md                         entrada y salida por forma de apertura, con valores calculados
 │   ├── architecture.json                        datos de la imagen de Arquitectura
 │   ├── structure.json                           datos de la imagen de Estructura
@@ -291,6 +292,7 @@ El README y los textos existen en inglés, español, francés, italiano, alemán
 * [Alcance](docs/SCOPE.md): para qué sirve el programa, qué no hará y qué no decide nunca.
 * [Requisitos](docs/REQUIREMENTS.md): el registro de capacidades, el estado de cada una y la prueba que la muestra.
 * [Estado](docs/STATUS.md): qué existe, qué falta y qué sigue abierto.
+* [Modelo de amenazas](docs/THREAT_MODEL.md): qué protege el programa, de qué no se fía y qué queda abierto.
 * [Todavía no](docs/NOT_YET.md): buenas ideas que quedan fuera de esta versión.
 * [Reglas para cambiar el repositorio](AGENTS.md): las reglas para quien cambie el repositorio.
 * [Datos de arquitectura y estructura](docs/architecture.json): los datos con los que se dibujan las dos imágenes.
