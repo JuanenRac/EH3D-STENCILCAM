@@ -1199,10 +1199,27 @@ impl Window {
             .as_ref()
             .map(|l| l.polygons.clone())
             .unwrap_or_default();
-        (self.openings, self.polygons) = if self.mirror {
-            polygon::mirrored_with(&raw, &rings)
-        } else {
-            (raw, rings)
+        // the panel, the turn for the bottom side and the shapes, in the order of the command line
+        let layout = self.config.layout;
+        let laid = layout.panel(&raw, &rings).and_then(|(raw, rings)| {
+            let (raw, rings) = if self.mirror {
+                polygon::mirrored_with(&raw, &rings)
+            } else {
+                (raw, rings)
+            };
+            Ok((layout.shaped(&raw, &p)?, rings))
+        });
+        (self.openings, self.polygons) = match laid {
+            Ok(v) => v,
+            Err(why) => {
+                self.openings.clear();
+                self.polygons.clear();
+                self.cuts.clear();
+                self.weak.clear();
+                self.ratios.clear();
+                self.status = Status::Failed(why);
+                return false;
+            }
         };
         self.cuts.clear();
         self.weak.clear();

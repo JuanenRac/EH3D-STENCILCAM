@@ -11,6 +11,7 @@
 
 // the zoom and pan of a drawing, the list of files and the command line of the window: one copy in EH3D-COMMON
 pub use eh3d_gui_kit::{browse, shot, viewport};
+pub mod compare;
 pub mod config;
 pub mod crib;
 pub mod dxf_in;
@@ -20,6 +21,7 @@ pub mod eh3dfile;
 pub mod gui;
 pub mod lang;
 pub mod layer;
+pub mod layout;
 pub mod openings;
 pub mod output;
 pub mod polygon;

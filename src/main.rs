@@ -13,6 +13,7 @@ use cli_args::{finish, flag, num, switch};
 use eh3d_parser_gcode::emit::{header, sha256_hex, Header};
 use eh3d_project::manufacturing as suite;
 use eh3d_serverclient::Settings as LinkSettings;
+use eh3d_stencilcam::compare;
 use eh3d_stencilcam::config;
 use eh3d_stencilcam::crib::SheetSpec;
 use eh3d_stencilcam::dxf_in::{from_dxf_rules, is_drawing};
@@ -39,11 +40,13 @@ const HELP: &str = "eh3d-stencilcam: solder paste stencils from the paste layer 
   eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
                   [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]
                   [--lead-in-round MM] [--lead-out-round MM] [--lead-in-rect MM] [--lead-out-rect MM] [--rapid MM_MIN] [--origin X,Y] [--bed WIDTH,HEIGHT] [--config FILE] [--mirror] [--polygons | --no-polygons] [--force] [--create | --overwrite]
+                  [--extra-reduction-round MM] [--extra-reduction-rect MM] [--extra-reduction-obround MM] [--windowpane-min MM] [--windowpane-pane MM] [--windowpane-web MM] [--panel CxR] [--panel-pitch X,Y]
+  eh3d-stencilcam compare LAYER.gtp STENCIL.dxf [--tolerance MM] [--panel CxR --panel-pitch X,Y] [--mirror] [--json]   the openings of a drawing against the pads of the paste layer
   eh3d-stencilcam project info FILE.eh3d            the paste layers of the job of a project, the stencils kept in it and whether they are out of date (then it ends with 1)
   eh3d-stencilcam project convert FILE.eh3d [--layer NAME] [--plt] [options of convert]   a stencil for each paste layer of the job (or the one named), kept in the branch stencilcam/ of the project
   eh3d-stencilcam config                            every setting with its default, as a file (stencil.cfg)
   eh3d-stencilcam server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of stencil.cfg) and what the server answers
-  eh3d-stencilcam check LAYER.gtp|DRAWING.dxf [--material ...] [--thickness MM] [--shrink PERCENT] [--min-web MM] [--sheet-file SHEETS.csv --sheet NAME] [--min-aspect N] [--min-area N] [--region-fit PERCENT] [--json]
+  eh3d-stencilcam check LAYER.gtp|DRAWING.dxf [--material ...] [--thickness MM] [--shrink PERCENT] [--min-web MM] [--sheet-file SHEETS.csv --sheet NAME] [--min-aspect N] [--min-area N] [--region-fit PERCENT] [--extra-reduction-* MM] [--windowpane-* MM] [--panel CxR --panel-pitch X,Y] [--json]
   eh3d-stencilcam [gui] [LAYER.gtp]  the window (a build with --features gui): with no arguments, or with a single layer, it opens; `gui` also takes --config FILE; the commands above never open it
   eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
@@ -58,12 +61,16 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 --sheet-file SHEETS.csv --sheet NAME (or sheet_file and sheet_name of the settings file) takes a sheet of the table of sheets that the tool crib exports (export-sheets-csv; a file over 1 MiB is refused): its thickness, its reduction of every opening on each side (replacing the percent of --shrink, which is then refused), its kerf (a kerf of 0 takes the beam width of the laser of --crib and --crib-laser, or --kerf) and the ratio limits it gives (a limit of 0 gives none, and --min-aspect and --min-area win over the sheet, which wins over the settings file). --thickness is refused with a sheet; --kerf and --crib are refused when the sheet has a kerf of its own.
 --rapid MM_MIN (0 by default: no estimate; otherwise 100 to 100000) is the speed of the moves with the laser off: convert then prints the estimated time of the G-code job.
 --origin X,Y moves the stencil so that the lower-left corner of its openings is at X,Y (the coordinates of the board are used as they are when it is not given). --bed WIDTH,HEIGHT refuses to write when the head would leave the bed 0..WIDTH by 0..HEIGHT: a point of a contour and, in G-code, the start of a lead-in or the end of a lead-out.
---config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, polygon_openings, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero, sheet_file, sheet_name, and the keys of the link to the EH3D server, server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib, which only `server` and --to-server read); the options win over the file.
+--config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, polygon_openings, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero, extra_reduction_round_mm, extra_reduction_rect_mm, extra_reduction_obround_mm, windowpane_min_mm, windowpane_pane_mm, windowpane_web_mm, panel_columns, panel_rows, panel_pitch_x_mm, panel_pitch_y_mm, compare_tolerance_mm, sheet_file, sheet_name, and the keys of the link to the EH3D server, server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib, which only `server` and --to-server read); the options win over the file.
 --polygons and --no-polygons (polygon_openings of the settings file, on by default) say whether a region that is not a rectangle and a track at an angle are opened along their outline; with it off they are left out and it is said.
 --min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note. A region that is not a rectangle and a track at an angle are opened along their outline, with sharp corners (polygon_openings = yes, the default; --no-polygons or polygon_openings = no leaves them out and says so, --polygons asks for them over a file that says no): check measures their ratios with their area and their edge, and convert writes them to G-code, HP-GL and a drawing (a closed polyline of their corners).
 --min-web MM (0.1 by default, 0 to 5; 0 gives no warning) warns, in check and in convert, of two openings whose web (the sheet that stays between them) is narrower, or that touch or overlap; it never stops convert. Two openings of the same form, size and place are one hole: the second is left out, with a note on the standard error. check prints how many openings there are of each form and the paste they hold; check --json prints that and the rest of the result as one JSON object.
 --feed MM_MIN (1 to 30000, 600 by default) is the speed of the cut, --smax N (1 to 100000, 1000 by default) the top of the laser power scale and --passes N (1 to 10, 1 by default) how many times every contour is cut, all the contours once before the next pass.
 A file ending in .dxf is a drawing: its circles are round openings and its closed rectangles with the sides along the axes are rectangular ones (the unit of the drawing is read); any other entity is a note and, as for a layer, convert refuses to write unless --force is given.
+--extra-reduction-round MM, --extra-reduction-rect MM and --extra-reduction-obround MM (0 by default, -0.5 to 0.5) take that much more from each side of the openings of one form (negative makes them larger), on top of the reduction of the material.
+--windowpane-min MM (0 by default: none, up to 50) splits a rectangular opening whose smaller side is at least that into panes no larger than --windowpane-pane MM (1.5) with --windowpane-web MM (0.3) of sheet between them, so that a thermal pad is not one hole.
+--panel CxR (1x1 by default, up to 50x50) repeats the board C times side by side and R times one above another, with --panel-pitch X,Y mm from a board to the next one; the panel is made before --mirror.
+compare reads the pads of the paste layer (with --panel and --mirror as convert has them) and the openings of a drawing, and says which pads have no opening, which openings are on no pad or go more than --tolerance MM (compare_tolerance_mm, 0.05 by default) past their pad, and how much of the area of the pads is open; a pad and a polygon are compared by the box that holds them. It ends with 1 when the places do not agree or part of a file could not be looked at.
 
 OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
 area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, or when the reader doubts that the layer is whole or in these units (it may be cut short), unless --force is given. --mirror is for the stencil of the bottom side.
@@ -337,6 +344,39 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         compose: settings.compose(),
         polygon_openings: !no_polygons_flag && (settings.polygon_openings || polygons_flag),
     };
+    let mut layout = settings.layout;
+    for (name, slot) in [
+        ("--extra-reduction-round", &mut layout.extra_round_mm),
+        ("--extra-reduction-rect", &mut layout.extra_rect_mm),
+        ("--extra-reduction-obround", &mut layout.extra_obround_mm),
+        ("--windowpane-min", &mut layout.pane_min_mm),
+        ("--windowpane-pane", &mut layout.pane_mm),
+        ("--windowpane-web", &mut layout.pane_web_mm),
+    ] {
+        if let Some(v) = flag(&mut args, name)? {
+            *slot = config::parse_mm(name, &v)?;
+        }
+    }
+    if let Some(v) = flag(&mut args, "--panel")? {
+        let (columns, rows) = v
+            .split_once(['x', 'X'])
+            .ok_or("--panel needs columns and rows, CxR")?;
+        layout.panel_columns = config::parse_count("--panel", columns)?;
+        layout.panel_rows = config::parse_count("--panel", rows)?;
+    }
+    if let Some(v) = flag(&mut args, "--panel-pitch")? {
+        let (x, y) = pair_arg("--panel-pitch", &v)?;
+        (layout.panel_pitch_x_mm, layout.panel_pitch_y_mm) = (x, y);
+    }
+    layout.validate()?;
+    let tolerance = flag(&mut args, "--tolerance")?;
+    if tolerance.is_some() && cmd != "compare" {
+        return Err("--tolerance is an option of compare".into());
+    }
+    let tolerance = match tolerance {
+        Some(v) => config::parse_tolerance("--tolerance", &v)?,
+        None => settings.compare_tolerance_mm,
+    };
     let json = switch(&mut args, "--json");
     let to_server = switch(&mut args, "--to-server");
     if to_server && !(cmd == "convert" || (cmd == "check" && json)) {
@@ -404,7 +444,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         .first()
         .ok_or_else(|| format!("{cmd} needs a paste layer"))?
         .clone();
-    finish(&args, if cmd == "convert" { 2 } else { 1 })?;
+    let two_files = cmd == "convert" || cmd == "compare";
+    finish(&args, if two_files { 2 } else { 1 })?;
     // the output may not be the layer: the Gerber file would be overwritten with the G-code
     if cmd == "convert" {
         if let Some(out) = args.get(1) {
@@ -462,6 +503,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         openings = unique;
         eprintln!("note: {duplicates_removed} opening(s) repeat another one (same form, size and place) and are left out");
     }
+    // the panel is made of the board as it is read, and then the whole of it is turned over
+    (openings, polygons) = layout.panel(&openings, &polygons)?;
     if mirror {
         // the polygons turn about the same line as the openings: the middle of the box of everything
         (openings, polygons) = eh3d_stencilcam::polygon::mirrored_with(&openings, &polygons);
@@ -491,6 +534,63 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 .to_string(),
         ));
     }
+    if cmd == "compare" {
+        let drawing = args
+            .get(1)
+            .ok_or("compare needs a paste layer and a drawing (.dxf) of the stencil")?;
+        let mut unchecked: Vec<String> = Vec::new();
+        if !notes.is_empty() {
+            unchecked.push(format!(
+                "{} part(s) of the layer cannot become openings",
+                notes.len()
+            ));
+        }
+        if doubted {
+            unchecked.push("the layer file may be cut short or be in other units".to_string());
+        }
+        let text = read_layer_file(drawing, max_bytes, eh3d_stencilcam::layer::language())
+            .map_err(|e| format!("{drawing}: {e}"))?;
+        let (holes, rings, lost) = from_dxf_rules(&String::from_utf8_lossy(&text), true)
+            .map_err(|e| format!("{drawing}: {e}"))?;
+        for n in &lost {
+            eprintln!("note: {drawing}: {n}");
+        }
+        if !lost.is_empty() {
+            unchecked.push(format!(
+                "{} part(s) of the drawing are not openings",
+                lost.len()
+            ));
+        }
+        let found = compare::compare(&openings, &polygons, &holes, &rings, tolerance)?;
+        if json {
+            println!("{}", compare::json(&found, &unchecked));
+        } else {
+            for line in compare::report(&found) {
+                println!("{line}");
+            }
+            for part in &unchecked {
+                println!("  not checked: {part}");
+            }
+        }
+        if !found.same_places() {
+            return Err(not_passed(
+                "the openings of the drawing do not agree with the pads of the paste layer".into(),
+            ));
+        }
+        if found.pads == 0 {
+            return Err(not_passed(
+                "inconclusive: there is no pad to compare".into(),
+            ));
+        }
+        if !unchecked.is_empty() && !settings.inconclusive_exit_zero {
+            return Err(not_passed(format!(
+                "inconclusive: {}",
+                unchecked.join("; ")
+            )));
+        }
+        return Ok(());
+    }
+    openings = layout.shaped(&openings, &p)?;
     let shown: Vec<_> = openings
         .iter()
         .map(|o| shrunk(o, &p))

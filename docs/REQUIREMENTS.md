@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because no stencil has been cut with these files and nothing of this program has run on a real laser.
 
-The register has 62 requirements: 55 implemented, 5 prototype, 2 planned and 0 validated. By progress: 55 done, 5 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 65 requirements: 58 implemented, 5 prototype, 2 planned and 0 validated. By progress: 58 done, 5 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -111,3 +111,11 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | STNC-060 | The window shows a warning when the layer may be cut short or in other units, and when its file says it is not a paste layer. | implemented | done | host-test | `src/window::a_layer_that_may_be_cut_short_shows_a_warning_in_every_language` | Tried on synthetic files only; the window has not been looked at on a screen. |
 | STNC-061 | `convert` and the window refuse a layer that the reader doubts (it may be cut short or be in other units) unless `--force` is given or the box to write anyway is ticked, and say so in the eight languages. | implemented | done | host-test | `cli::convert_writes_nothing_for_a_layer_that_may_be_cut_short_unless_forced` | Tried on synthetic layers only; the window has not been looked at on a screen. |
 | STNC-062 | A region that is not a rectangle and a track at an angle are cut along their outline when `polygon_openings` is on (on by default; `--no-polygons` or `polygon_openings = no` turns it off), shrunk, offset and closed like every other opening, with their ratios of the paste measured by their area and edge, shown and cut in the window and written to G-code, HP-GL and a drawing. | implemented | done | host-test | `polygon::the_cut_line_is_shrunk_offset_and_closed` | Sharp corners; the web between a polygon and another opening is not measured. Tried on synthetic layers only, and no laser has cut one. |
+
+## Apertures, panel and comparison
+
+| ID | Requirement | State | Progress | Evidence | Test | Limits |
+|---|---|---|---|---|---|---|
+| STNC-063 | An extra reduction by form and the split of a large rectangle into panes with a web between them change what is cut, are off by default and are read by the command and by the window from the same settings. | implemented | done | host-test | `layout::a_large_rectangle_is_split_into_panes_with_the_web_between_them` | The panes have sharp corners; no paste has been printed with them; the window has not been looked at on a screen. |
+| STNC-064 | A board is repeated as a panel of columns and rows with a pitch, before the turn for the bottom side; a panel without its pitch or past the limits is refused. | implemented | done | host-test | `layout::a_panel_repeats_the_board_row_by_row_and_needs_its_pitch` | Boards are not turned within the panel. |
+| STNC-065 | `compare` says which pads of the paste layer have no opening in a drawing, which openings are on no pad or past their pad, and the open part of the area, and does not pass when the places do not agree. | implemented | done | host-test | `layout::a_panel_with_panes_is_drawn_and_compares_with_its_paste_layer` | A pad and a polygon are compared by the box that holds them; drawings of this program only have been read. |

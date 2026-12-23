@@ -13,3 +13,6 @@ Good ideas that are not in the current version. Writing them here keeps anybody 
 | The ratios drawn on the openings of the picture | The window lists the smallest ratios and those of the weakest openings as text; the picture marks only the openings that will not release the paste | the window has been looked at on a screen and finished |
 | A real paste layer and a real laser | Only the example layers and a twin of the laser link have been used | a person cuts a stencil and prints paste with it |
 | Arcs in the cut paths | Round and obround openings are written as short lines, which keeps the file simple and the check exact | a controller needs fewer lines |
+| Home plate, inverted home plate and other chip-component shapes | They need to know which two pads belong to one part and which side faces the other; the paste layer does not say it | the parts are read from a file that says it |
+| A panel with boards turned by 90 or 180 degrees, or read from the panel drawing | The panel repeats one board in columns and rows | a person makes such a panel |
+| The values of the layout as fields of the window | The window takes them from the settings file, as it does the other rules | the window has been looked at on a screen |

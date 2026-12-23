@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-stencilcam`）で、コンピューター上で実行される 371 件のテストがあります：ペースト層のパッドをステンシルの開口に変換（縮小、丸め、レーザーのカーフ補正、ペースト離れの検査）し、G コードまたは HP-GL として書き出します。ウィンドウ（`--features gui` でビルド）でペーストレイヤーを開いてパッドと切断パスを描画できますが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
+**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-stencilcam`）で、コンピューター上で実行される 380 件のテストがあります：ペースト層のパッドをステンシルの開口に変換（縮小、丸め、レーザーのカーフ補正、ペースト離れの検査）し、G コードまたは HP-GL として書き出します。ウィンドウ（`--features gui` でビルド）でペーストレイヤーを開いてパッドと切断パスを描画できますが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.2.2` |
 | 成熟度 | 機能する |
-| テスト | 371 |
+| テスト | 380 |
 | 技術スタック | Rust |
 | 実機での動作 | 未試験：ここにあるものは機械で動かしたことがありません |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | コア | 🟡 | ペースト層のパッドをステンシルの開口に変換（縮小、丸め、レーザーのカーフ補正、ペースト離れの検査）し、G コードまたは HP-GL として書き出します。コンピューター上で通常入力と破損入力でテスト済み。実際のファイルの集まりでは未確認。 |
 | コマンドライン | 🟡 | `eh3d-stencilcam` はライブラリと同じ関数を実行して結果を表示します。エラーはメッセージと 0 以外の終了コードで返ります。 |
-| テスト | 🟡 | 371 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力に加え、行をランダムに（シード付きで）欠落・破損させる回線を持つ模擬レーザー、再送、安全停止、再開を含みます。 |
+| テスト | 🟡 | 380 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力に加え、行をランダムに（シード付きで）欠落・破損させる回線を持つ模擬レーザー、再送、安全停止、再開を含みます。 |
 | セキュリティ | 🟡 | 安全な Rust のみ（`forbid(unsafe_code)`）。受け取ったファイルでパニックせず、不正な値は理由付きのエラーになります。独立したレビューはありません。 |
 | ウィンドウ | 🟠 | 作成済み（egui、`--features gui`）：ペーストレイヤーを開くかドロップ、材料の選択、パラメーターの編集、パッドと切断パスの表示（ペーストが抜けない開口は赤）、拡大縮小と移動、書き出し。ロジックはテスト済みですが、まだ画面での確認はしていません。 |
 | 実機 | 🔴 | 未試験：ここにあるものは機械で実行したことがありません。 |
@@ -109,6 +109,7 @@ EH3D-STENCILCAM は EH3D Fabrication Suite のプログラムの一つです。�
 * **工具庫のシート：** `--sheet-file SHEETS.csv --sheet NAME`（または `stencil.cfg` の `sheet_file` と `sheet_name`）は、工具庫が書き出すシートの表（`export-sheets-csv`）からシートを 1 つ取ります。その厚さ、各開口の片側の縮小、カーフ（カーフが 0 なら `--crib` のレーザーのビーム幅）、比の下限が材料の値に置き換わります。列は名前で探し、ファイルはサイズ（1 MiB）と行数の上限付きで読み、誤りは行番号付きで示し、コマンドラインがシートより、シートが設定ファイルより優先されます。数値はどれもこのプログラムの既定値ではなく、下限が 0 なら下限なしです。ウィンドウは選んだシートを表示します。
 * **出力としての図面：** `convert 層 出力.dxf` は、ステンシルが持つとおりの開口を円と長方形としてミリメートルで書き出し、このプログラム自身が読み戻せます。オブラウンドの開口は拒否され（`--force` で除外できます）、既存のファイルは `--overwrite` を付けない限り置き換えません（既定の `--create` は拒否します）。 角丸のパッドも図面にできないため、長円形と同じ扱いになります。 ポリゴン（`polygon_openings`）はその後に、角を結んだ閉じたポリラインとして書き出され、そのようなポリラインを含む図面はポリゴンとして読み戻されます。
 * **ウィンドウは `stencil.cfg` を読み、細いウェブを警告し、図面を書きます：** `--config` と同じように設定ファイルを読み（*設定ファイル...* ボタン、ドロップした `.cfg`、または `gui --config ファイル`）、同じ範囲と拒否、指定されたシート、推定時間を使います。ウェブが `min_web_mm` より細い開口の組を表示します。`.dxf` で終わる名前には `convert` と同じ図面を書き、既存のファイルは上書きしません。
+* **縮小、分割窓、面付け、比較：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）は、その形の開口の各辺をさらに増減します。`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）は大きな長方形を分割窓にして、サーマルパッドが一つの穴にならないようにします。`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）は基板を繰り返します。すべて初期状態ではオフで、`stencil.cfg` に書き、ウィンドウも同じように従います。`compare LAYER.gtp STENCIL.dxf` は、開口のないパッド、どのパッドにも載らない開口やパッドをはみ出す開口（`compare_tolerance_mm`、`--tolerance`）、パッド面積のうち開いている割合を示します。コンピューター上でのみ試験しました。ペーストは印刷していません。
 
 ## 🔒 セキュリティと安全
 
@@ -136,6 +137,8 @@ eh3d-stencilcam server [status] [--config FILE]
 eh3d-stencilcam [gui] [LAYER.gtp]
 eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
 convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
+eh3d-stencilcam compare LAYER.gtp STENCIL.dxf [--tolerance MM] [--panel CxR --panel-pitch X,Y] [--mirror] [--json]
+convert and check also take [--extra-reduction-round|rect|obround MM] [--windowpane-min MM] [--windowpane-pane MM] [--windowpane-web MM] [--panel CxR] [--panel-pitch X,Y]
 ```
 
 **スイートのプロジェクト。** `.eh3d` ファイルはプログラムごとに 1 つのブランチを持ちます。`project info FILE.eh3d` はジョブ（`.eh3dproj` パッケージである `manufacturing/` ブランチ）のレイヤーと、プロジェクトに保存されたステンシルを表示します。`project convert FILE.eh3d [--layer NAME] [--plt]` はジョブの各ペーストレイヤー（または指定したもの）を、`convert` と同じオプションと同じ拒否条件でステンシルにし、レイヤーのコピーと元のブランチの内容とともに `stencilcam/` ブランチだけに保存します。後でジョブが変わると、`project info` はステンシルが古いと知らせ、終了コード 1 で終わります。ウィンドウでは、ドロップした `.eh3d` がジョブのペーストレイヤーを開き（表面と裏面は一覧から選びます）、ステンシルをプロジェクトに保存できます。シート表（`.csv`、ドロップまたはボタンで開く）はシートを一覧で選べます。保存するとプロジェクトまたはそのブランチの署名が削除される場合、ウィンドウは先に確認し、同意がなければ何も書き込みません。ウィンドウで開くか保存した後に別のプログラムが保存したプロジェクトは上書きしません（確認の表示中に保存された場合も同じです）。そのことを知らせ、プロジェクトを読み直す（ジョブに同じレイヤーがあればそのレイヤーで）、ステンシルを入れたコピーを別の名前で保存する、または閉じるかを選べます。コマンド `project convert` も同じように確認します。ステンシルの作成中に別のプログラムがプロジェクトを保存した場合、上書きは一切行いません。
@@ -162,7 +165,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ## 🧪 テスト
 
-テストは 371 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
+テストは 380 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
 
 ## 🏗️ ビルドとリリース
 
@@ -185,6 +188,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 EH3D-STENCILCAM/
 ├── src/
 │   ├── cli_args.rs                              コマンドライン引数：小さなツールすべてで同じファイル
+│   ├── compare.rs                               開口の図面とペーストレイヤーの比較
 │   ├── config.rs                                設定ファイル：切断の進入部と退出部、レーザーの待ち
 │   ├── crib.rs                                  工具庫の CSV 表からレーザーのカーフとシートを取る
 │   ├── dxf_in.rs                                図面（DXF）を読む：円と長方形が開口になり、それ以外は注記になる
@@ -193,6 +197,7 @@ EH3D-STENCILCAM/
 │   ├── gui.rs                                   ウィンドウ（egui、gui 機能）：状態を描き、操作を伝える
 │   ├── lang.rs                                  ウィンドウの文言（8言語）
 │   ├── layer.rs                                 バイト列からレイヤーを読み、リーダーの通知をコードで表示
+│   ├── layout.rs                                形状別の縮小、分割窓、面付け
 │   ├── lib.rs                                   ライブラリ：各コマンドが使うもの
 │   ├── main.rs                                  コマンドライン
 │   ├── openings.rs                              ロジックの一部
@@ -208,6 +213,7 @@ EH3D-STENCILCAM/
 │   ├── dxf.rs                                   DXF図面、速度、レーザーの出力スケール、切断の回数のテスト
 │   ├── estimate.rs                              ジョブの推定時間と設定の早送り速度のテスト
 │   ├── lead_forms.rs                            開口の形状ごとの進入部・退出部と設定のテスト
+│   ├── layout.rs                                形状別の縮小、分割窓、面付け、比較、ヘルプ
 │   ├── leads.rs                                 切断の直線の進入部・退出部と設定ファイルのテスト
 │   ├── reading.rs                               ファイル読み込みのテスト：サイズ上限、UTF-8以外のテキスト、コード別の通知
 │   ├── readme.rs                                READMEとrunスクリプトが約束する内容を実行するテスト

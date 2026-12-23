@@ -43,6 +43,19 @@
           }
         },
         {
+          "name": "compare.rs",
+          "desc": {
+            "en": "a drawing of openings against the paste layer",
+            "es": "un dibujo de aperturas contra la capa de pasta",
+            "de": "eine Öffnungszeichnung gegen die Pastenlage",
+            "fr": "un dessin d'ouvertures face à la couche de pâte",
+            "it": "un disegno di aperture contro lo strato di pasta",
+            "ja": "開口の図面とペーストレイヤーの比較",
+            "zh": "开孔图与锡膏层的比较",
+            "pt": "um desenho de aberturas contra a camada de pasta"
+          }
+        },
+        {
           "name": "config.rs",
           "desc": {
             "en": "the settings file: the lead-in and lead-out of the cuts and the laser wait",
@@ -144,6 +157,19 @@
             "ja": "バイト列からレイヤーを読み、リーダーの通知をコードで表示",
             "zh": "从字节读取图层，并按代码显示读取器的提示",
             "pt": "lê uma camada a partir de bytes e mostra o que o leitor diz pelo seu código"
+          }
+        },
+        {
+          "name": "layout.rs",
+          "desc": {
+            "en": "reduction by form, panes and panel",
+            "es": "reducción por forma, cuadrícula y panel",
+            "de": "Reduktion je Form, Felder und Nutzen",
+            "fr": "réduction par forme, vitres et panneau",
+            "it": "riduzione per forma, riquadri e pannello",
+            "ja": "形状別の縮小、分割窓、面付け",
+            "zh": "按形状缩小、分格与拼板",
+            "pt": "redução por forma, quadrículas e painel"
           }
         },
         {
@@ -333,6 +359,19 @@
             "ja": "開口の形状ごとの進入部・退出部と設定のテスト",
             "zh": "按开口形状设置引入段和引出段及其设置的测试",
             "pt": "testes da entrada e saída por forma da abertura e das suas definições"
+          }
+        },
+        {
+          "name": "layout.rs",
+          "desc": {
+            "en": "reduction by form, panes, panel, comparison and help",
+            "es": "reducción por forma, cuadrícula, panel, comparación y ayuda",
+            "de": "Reduktion je Form, Felder, Nutzen, Vergleich und Hilfe",
+            "fr": "réduction par forme, vitres, panneau, comparaison et aide",
+            "it": "riduzione per forma, riquadri, pannello, confronto e guida",
+            "ja": "形状別の縮小、分割窓、面付け、比較、ヘルプ",
+            "zh": "按形状缩小、分格、拼板、比较与帮助",
+            "pt": "redução por forma, quadrículas, painel, comparação e ajuda"
           }
         },
         {
