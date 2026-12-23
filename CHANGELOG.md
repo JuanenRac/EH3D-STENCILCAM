@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.3] - Reductions by opening form, panes, panel and a comparison with the paste layer (no paste printed)
+
 ### Added
 
 - **An extra reduction by the form of the opening:** `extra_reduction_round_mm`, `extra_reduction_rect_mm` and `extra_reduction_obround_mm` (or `--extra-reduction-round`, `-rect`, `-obround`; -0.5 to 0.5 mm, 0 by default) take that much more from each side, on top of the reduction of the material or of the sheet. Requirement `STNC-063`.

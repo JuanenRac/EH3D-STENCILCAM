@@ -871,7 +871,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-stencilcam"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "eframe",
  "eh3d-corpus-private",
