@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-stencilcam`) con 371 test eseguiti su un computer: trasforma i pad di un livello di pasta in aperture di stencil (ridotte, arrotondate, compensate per il kerf del laser e verificate per il rilascio della pasta) e le scrive come G-code o HP-GL. Ha una finestra (compilata con `--features gui`) che apre un livello pasta e disegna i pad e i percorsi di taglio, ma che non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
+**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-stencilcam`) con 380 test eseguiti su un computer: trasforma i pad di un livello di pasta in aperture di stencil (ridotte, arrotondate, compensate per il kerf del laser e verificate per il rilascio della pasta) e le scrive come G-code o HP-GL. Ha una finestra (compilata con `--features gui`) che apre un livello pasta e disegna i pad e i percorsi di taglio, ma che non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.2.2` |
 | Maturità | Funzionale |
-| Test | 371 |
+| Test | 380 |
 | Stack tecnologico | Rust |
 | Su hardware reale | Non provato: nulla di questo ha girato su una macchina |
 
@@ -52,7 +52,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 |---|---|---|
 | Nucleo | 🟡 | trasforma i pad di un livello di pasta in aperture di stencil (ridotte, arrotondate, compensate per il kerf del laser e verificate per il rilascio della pasta) e le scrive come G-code o HP-GL; provato su un computer con input normali e danneggiati, non con una raccolta di file reali. |
 | Riga di comando | 🟡 | `eh3d-stencilcam` esegue le stesse funzioni della libreria e stampa il risultato; ogni errore torna come messaggio e codice di uscita diverso da zero. |
-| Test | 🟡 | 371 test passano (`cargo test`), con casi normali, casi limite e input danneggiati, e un laser simulato con un collegamento che perde e danneggia righe a caso (con seme), rinvii, arresto sicuro e ripresa. |
+| Test | 🟡 | 380 test passano (`cargo test`), con casi normali, casi limite e input danneggiati, e un laser simulato con un collegamento che perde e danneggia righe a caso (con seme), rinvii, arresto sicuro e ripresa. |
 | Sicurezza | 🟡 | Rust sicuro e semplice (`forbid(unsafe_code)`): nulla va in panico con i file ricevuti e un valore errato è un errore con il suo motivo; nessuna revisione indipendente. |
 | Finestra | 🟠 | Scritta (egui, `--features gui`): aprire o trascinare un livello pasta, scegliere il materiale, modificare i parametri, vedere i pad e i percorsi di taglio (in rosso le aperture che non rilasceranno la pasta), zoom e spostamento, esportare; la sua logica è testata, ma non è ancora stata vista su uno schermo. |
 | Hardware reale | 🔴 | Non provato: nulla di questo è stato eseguito su una macchina. |
@@ -109,6 +109,7 @@ Come si incastrano le parti di questo repository: chi lo usa, cosa contiene e da
 * **Il foglio del magazzino utensili:** `--sheet-file FOGLI.csv --sheet NOME` (o `sheet_file` e `sheet_name` in `stencil.cfg`) prende un foglio dalla tabella dei fogli che esporta il magazzino utensili (`export-sheets-csv`): il suo spessore, la sua riduzione di ogni apertura per lato, il suo kerf (un kerf di 0 prende la larghezza del fascio del laser di `--crib`) e i suoi limiti di rapporto sostituiscono quelli del materiale. Le colonne si trovano dal nome, il file si legge con un limite di dimensione (1 MiB) e di righe, ogni errore nomina la sua riga, e la riga di comando prevale sul foglio e il foglio sul file delle impostazioni. Nessun numero è un valore predefinito di questo programma: un limite di 0 non ne dà nessuno. La finestra mostra il foglio scelto.
 * **Un disegno in uscita:** `convert LIVELLO USCITA.dxf` scrive le aperture come le ha lo stencil, cerchi e rettangoli in millimetri, così lo stesso programma le rilegge; un'apertura oblunga è rifiutata a meno che `--force` la lasci fuori, e un file che esiste non viene mai sostituito se non con `--overwrite` (`--create`, il predefinito, lo rifiuta). Nemmeno una piazzola con angoli arrotondati si può disegnare ed è trattata come un'asola. I poligoni (`polygon_openings`) sono scritti dopo come polilinee chiuse dei loro angoli, e un disegno che contiene una tale polilinea è riletto come poligono.
 * **La finestra legge `stencil.cfg`, avvisa dei ponti stretti e disegna:** legge il file di impostazioni come `--config` (il pulsante *File di impostazioni...*, un file `.cfg` trascinato su di essa o `gui --config FILE`), con gli stessi intervalli e rifiuti, la lamina che nomina e il tempo stimato; mostra le coppie di aperture il cui ponte è più stretto di `min_web_mm`; e un nome che finisce in `.dxf` riceve il disegno che scrive `convert`, mai sopra un file esistente.
+* **Riduzioni, riquadri, pannello e confronto:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) tolgono più o meno da ogni lato delle aperture di una forma; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) dividono un rettangolo grande in riquadri perché un pad termico non sia un unico foro; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) ripetono la scheda. Tutto è spento di serie, sta in `stencil.cfg` e lo segue anche la finestra. `compare LAYER.gtp STENCIL.dxf` dice quali pad non hanno apertura, quali aperture non sono su alcun pad o lo superano (`compare_tolerance_mm`, `--tolerance`) e quanta parte dell'area dei pad è aperta. Provato solo su un computer: non è stata stampata pasta.
 
 ## 🔒 Sicurezza e protezione
 
@@ -136,6 +137,8 @@ eh3d-stencilcam server [status] [--config FILE]
 eh3d-stencilcam [gui] [LAYER.gtp]
 eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
 convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
+eh3d-stencilcam compare LAYER.gtp STENCIL.dxf [--tolerance MM] [--panel CxR --panel-pitch X,Y] [--mirror] [--json]
+convert and check also take [--extra-reduction-round|rect|obround MM] [--windowpane-min MM] [--windowpane-pane MM] [--windowpane-web MM] [--panel CxR] [--panel-pitch X,Y]
 ```
 
 **Il progetto della suite.** Un file `.eh3d` ha un ramo per ogni programma. `project info FILE.eh3d` mostra i livelli del lavoro (il ramo `manufacturing/`, un pacchetto `.eh3dproj`) e gli stencil tenuti nel progetto; `project convert FILE.eh3d [--layer NOME] [--plt]` trasforma ogni livello pasta del lavoro (o quello nominato) in uno stencil, con le stesse opzioni e gli stessi rifiuti di `convert`, e lo tiene solo nel ramo `stencilcam/`, con una copia del livello e il contenuto del ramo da cui viene. Se poi il lavoro cambia, `project info` avvisa che gli stencil sono superati e termina con 1. Nella finestra, un `.eh3d` trascinato apre i livelli pasta del suo lavoro (il lato superiore e quello inferiore si scelgono da un elenco) e lo stencil si salva nel progetto, e una tabella dei fogli (`.csv`, trascinata o aperta con il suo pulsante) offre i suoi fogli in un elenco. Quando il salvataggio toglierebbe una firma del progetto o del suo ramo, la finestra chiede prima e senza consenso non scrive nulla. La finestra non scrive sopra un progetto che un altro programma ha salvato da quando è stato aperto o salvato in essa, neanche se è stato salvato mentre una domanda attendeva: lo dice e offre di rileggere il progetto (con lo stesso livello se il lavoro lo ha ancora), di salvarne una copia con un altro nome con lo stencil dentro, o di chiudere. Anche il comando `project convert` lo controlla: se un altro programma salva il progetto mentre si preparano gli stencil, non si scrive nulla sopra.
@@ -162,7 +165,7 @@ Per fare un'immagine della finestra senza aprirla a mano, eseguila con `--shot F
 
 ## 🧪 Test
 
-La suite ha 371 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
+La suite ha 380 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilazione e rilascio
 
@@ -185,6 +188,7 @@ Ogni versione contiene il programma con la sua finestra per Windows (64 e 32 bit
 EH3D-STENCILCAM/
 ├── src/
 │   ├── cli_args.rs                              gli argomenti della riga di comando, lo stesso file in ogni piccola utilità
+│   ├── compare.rs                               un disegno di aperture contro lo strato di pasta
 │   ├── config.rs                                il file delle impostazioni: ingresso e uscita dei tagli e l'attesa del laser
 │   ├── crib.rs                                  il kerf del laser e i fogli, dalle tabelle CSV del magazzino
 │   ├── dxf_in.rs                                legge un disegno (DXF): cerchi e rettangoli diventano aperture, il resto è un avviso
@@ -193,6 +197,7 @@ EH3D-STENCILCAM/
 │   ├── gui.rs                                   la finestra (egui, con la funzione gui): disegna lo stato e inoltra ciò che fa la persona
 │   ├── lang.rs                                  le parole della finestra nelle otto lingue
 │   ├── layer.rs                                 legge un livello dai byte e mostra ciò che dice il lettore tramite il suo codice
+│   ├── layout.rs                                riduzione per forma, riquadri e pannello
 │   ├── lib.rs                                   la libreria: ciò che usa ogni comando
 │   ├── main.rs                                  la riga di comando
 │   ├── openings.rs                              una parte della logica
@@ -208,6 +213,7 @@ EH3D-STENCILCAM/
 │   ├── dxf.rs                                   test del disegno DXF, della velocità, della scala del laser e delle passate del taglio
 │   ├── estimate.rs                              test del tempo stimato di un lavoro e della velocità rapida delle impostazioni
 │   ├── lead_forms.rs                            test di ingresso e uscita per forma dell'apertura e delle loro impostazioni
+│   ├── layout.rs                                riduzione per forma, riquadri, pannello, confronto e guida
 │   ├── leads.rs                                 test dell'ingresso e dell'uscita retti dei tagli e del file delle impostazioni
 │   ├── reading.rs                               test di lettura dei file: il limite di dimensione, testo non UTF-8, avvisi per codice
 │   ├── readme.rs                                test che eseguono ciò che promettono il README e gli script run

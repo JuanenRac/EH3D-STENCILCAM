@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **An extra reduction by the form of the opening:** `extra_reduction_round_mm`, `extra_reduction_rect_mm` and `extra_reduction_obround_mm` (or `--extra-reduction-round`, `-rect`, `-obround`; -0.5 to 0.5 mm, 0 by default) take that much more from each side, on top of the reduction of the material or of the sheet. Requirement `STNC-063`.
+- **Large rectangles split into panes:** `windowpane_min_mm` (or `--windowpane-min`, 0 by default: none) splits a rectangular opening at least that large into panes of at most `windowpane_pane_mm` (1.5) with `windowpane_web_mm` (0.3) of sheet between them, so that a thermal pad is not one hole. The command and the window make the same openings. Checked on synthetic layers only; no paste has been printed.
+- **Panel:** `panel_columns`, `panel_rows`, `panel_pitch_x_mm` and `panel_pitch_y_mm` (or `--panel CxR` with `--panel-pitch X,Y`) repeat the board, before the turn of `--mirror`. Requirement `STNC-064`.
+- **`compare LAYER STENCIL.dxf`:** the openings of a drawing against the pads of the paste layer: pads with no opening, openings on no pad or more than `compare_tolerance_mm` (`--tolerance`, 0.05) past their pad, and the open part of the area of the pads, as text or `--json`; it ends with 1 when they do not agree or part of a file could not be looked at. Requirement `STNC-065`.
+- The help and the default settings file name every key, and a test holds them to it. With 9 new tests in `tests/layout.rs`.
+
 ## [0.2.2] - Current reader limits and checksum list
 
 - This release is built against EH3D-COMMON v0.5.0 and EH3D-CORE-LIBS v0.2.0.
