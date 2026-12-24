@@ -130,7 +130,7 @@ const MAX_REASONS: usize = 5;
 
 fn image_note(lang: &str) -> &'static str {
     match lang {
-        "es" => "los parámetros de imagen del fichero (OF, SF, MI, IR, AS) no se aplican con compose_layers = no",
+        "es" => "los parámetros de imagen del archivo (OF, SF, MI, IR, AS) no se aplican con compose_layers = no",
         "de" => "die Bildparameter der Datei (OF, SF, MI, IR, AS) werden mit compose_layers = no nicht angewendet",
         "fr" => "les paramètres d'image du fichier (OF, SF, MI, IR, AS) ne sont pas appliqués avec compose_layers = no",
         "it" => "i parametri di immagine del file (OF, SF, MI, IR, AS) non sono applicati con compose_layers = no",

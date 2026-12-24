@@ -455,7 +455,7 @@ impl Msg {
             ],
             Msg::AllFiles => [
                 "All files",
-                "Todos los ficheros",
+                "Todos los archivos",
                 "Alle Dateien",
                 "Tous les fichiers",
                 "Tutti i file",
@@ -485,7 +485,7 @@ impl Msg {
             ],
             Msg::FileName => [
                 "File name",
-                "Nombre del fichero",
+                "Nombre del archivo",
                 "Dateiname",
                 "Nom du fichier",
                 "Nome del file",
@@ -585,7 +585,7 @@ impl Msg {
             ],
             Msg::SameFile => [
                 "The output file is the layer itself; choose another name",
-                "El fichero de salida es la propia capa; elija otro nombre",
+                "El archivo de salida es la propia capa; elija otro nombre",
                 "Die Ausgabedatei ist die Ebene selbst; einen anderen Namen wählen",
                 "Le fichier de sortie est la couche elle-même ; choisissez un autre nom",
                 "Il file di uscita è il livello stesso; scegli un altro nome",
@@ -895,7 +895,7 @@ impl Msg {
             ],
             Msg::SettingsFile => [
                 "Settings file...",
-                "Fichero de ajustes...",
+                "Archivo de ajustes...",
                 "Einstellungsdatei...",
                 "Fichier de réglages...",
                 "File di impostazioni...",
@@ -915,7 +915,7 @@ impl Msg {
             ],
             Msg::ConfigLine => [
                 "Settings file {0}: narrowest web {1} mm, aspect ratio {2}, area ratio {3}, region fit {4} %",
-                "Fichero de ajustes {0}: puente mínimo {1} mm, relación de aspecto {2}, de área {3}, ajuste de región {4} %",
+                "Archivo de ajustes {0}: puente mínimo {1} mm, relación de aspecto {2}, de área {3}, ajuste de región {4} %",
                 "Einstellungsdatei {0}: schmalster Steg {1} mm, Aspektverhältnis {2}, Flächenverhältnis {3}, Regionstoleranz {4} %",
                 "Fichier de réglages {0} : pont minimal {1} mm, rapport d'aspect {2}, de surface {3}, tolérance de région {4} %",
                 "File di impostazioni {0}: ponte minimo {1} mm, rapporto d'aspetto {2}, di area {3}, tolleranza di regione {4} %",
@@ -985,7 +985,7 @@ impl Msg {
             ],
             Msg::DrawingExists => [
                 "{0} already exists: a drawing is never written over a file; choose another name",
-                "{0} ya existe: un dibujo nunca se escribe sobre un fichero; elija otro nombre",
+                "{0} ya existe: un dibujo nunca se escribe sobre un archivo; elija otro nombre",
                 "{0} existiert bereits: eine Zeichnung überschreibt nie eine Datei; einen anderen Namen wählen",
                 "{0} existe déjà : un dessin n'écrase jamais un fichier ; choisissez un autre nom",
                 "{0} esiste già: un disegno non sovrascrive mai un file; scegli un altro nome",
@@ -1005,7 +1005,7 @@ impl Msg {
             ],
             Msg::LayerDoubtful => [
                 "Warning: the layer may be cut short or in other units, so the stencil may be incomplete or have the wrong size; check the file before cutting",
-                "Aviso: la capa puede estar cortada o en otras unidades, así que la plantilla puede quedar incompleta o con un tamaño erróneo; compruebe el fichero antes de cortar",
+                "Aviso: la capa puede estar cortada o en otras unidades, así que la plantilla puede quedar incompleta o con un tamaño erróneo; compruebe el archivo antes de cortar",
                 "Warnung: Die Ebene kann abgeschnitten sein oder andere Einheiten haben, die Schablone kann daher unvollständig sein oder die falsche Größe haben; die Datei vor dem Schneiden prüfen",
                 "Attention : la couche peut être coupée ou dans d'autres unités, le pochoir peut donc être incomplet ou de mauvaise taille ; vérifiez le fichier avant de découper",
                 "Attenzione: il livello può essere troncato o in altre unità, quindi lo stencil può essere incompleto o della misura sbagliata; controlla il file prima di tagliare",
@@ -1015,7 +1015,7 @@ impl Msg {
             ],
             Msg::LayerNotPaste => [
                 "Warning: the file says it is a {0} layer, not a paste layer; check that it is the right file",
-                "Aviso: el fichero dice que es una capa {0}, no de pasta; compruebe que es el fichero correcto",
+                "Aviso: el archivo dice que es una capa {0}, no de pasta; compruebe que es el archivo correcto",
                 "Warnung: Die Datei bezeichnet sich als {0}-Ebene, nicht als Pastenebene; prüfen, ob es die richtige Datei ist",
                 "Attention : le fichier indique une couche {0}, pas une couche de pâte ; vérifiez que c'est le bon fichier",
                 "Attenzione: il file dichiara di essere un livello {0}, non di pasta; controlla che sia il file giusto",
@@ -1035,7 +1035,7 @@ impl Msg {
             ],
             Msg::DoubtfulRefused => [
                 "The layer file may be cut short or be in other units, so the stencil could be incomplete or have the wrong size; use --force to write it anyway",
-                "El fichero de la capa puede estar cortado o en otras unidades, así que la plantilla podría quedar incompleta o con un tamaño erróneo; use --force para escribirla de todos modos",
+                "El archivo de la capa puede estar cortado o en otras unidades, así que la plantilla podría quedar incompleta o con un tamaño erróneo; use --force para escribirla de todos modos",
                 "Die Ebenendatei kann abgeschnitten sein oder andere Einheiten haben, die Schablone könnte daher unvollständig sein oder die falsche Größe haben; mit --force trotzdem schreiben",
                 "Le fichier de la couche peut être coupé ou dans d'autres unités, le pochoir pourrait donc être incomplet ou de mauvaise taille ; utilisez --force pour l'écrire quand même",
                 "Il file del livello può essere troncato o in altre unità, quindi lo stencil potrebbe essere incompleto o della misura sbagliata; usa --force per scriverlo comunque",
@@ -1055,7 +1055,7 @@ impl Msg {
             ],
             Msg::InputFile => [
                 "The output file is the settings file or a table that was read; choose another name",
-                "El fichero de salida es el de ajustes o una tabla leída; elija otro nombre",
+                "El archivo de salida es el de ajustes o una tabla leída; elija otro nombre",
                 "Die Ausgabedatei ist die Einstellungsdatei oder eine gelesene Tabelle; einen anderen Namen wählen",
                 "Le fichier de sortie est le fichier de réglages ou un tableau lu ; choisissez un autre nom",
                 "Il file di uscita è il file di impostazioni o una tabella letta; scegli un altro nome",

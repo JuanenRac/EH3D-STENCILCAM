@@ -15,7 +15,7 @@
   ],
   "tagline": {
     "en": "Two levels: the folders, and the files that carry the logic.",
-    "es": "Dos niveles: las carpetas y los ficheros que llevan la lógica.",
+    "es": "Dos niveles: las carpetas y los archivos que llevan la lógica.",
     "de": "Zwei Ebenen: die Ordner und die Dateien, die die Logik tragen.",
     "fr": "Deux niveaux : les dossiers et les fichiers qui portent la logique.",
     "it": "Due livelli: le cartelle e i file che portano la logica.",
@@ -33,7 +33,7 @@
           "name": "cli_args.rs",
           "desc": {
             "en": "the arguments of the command line, the same file in every small utility",
-            "es": "los argumentos de la línea de comandos, el mismo fichero en cada utilidad pequeña",
+            "es": "los argumentos de la línea de comandos, el mismo archivo en cada utilidad pequeña",
             "de": "die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug",
             "fr": "les arguments de la ligne de commande, le même fichier dans chaque petit utilitaire",
             "it": "gli argomenti della riga di comando, lo stesso file in ogni piccola utilità",
@@ -49,7 +49,7 @@
             "es": "un dibujo de aperturas contra la capa de pasta",
             "de": "eine Öffnungszeichnung gegen die Pastenlage",
             "fr": "un dessin d'ouvertures face à la couche de pâte",
-            "it": "un disegno di aperture contro lo strato di pasta",
+            "it": "un disegno di aperture contro il livello di pasta",
             "ja": "開口の図面とペーストレイヤーの比較",
             "zh": "开孔图与锡膏层的比较",
             "pt": "um desenho de aberturas contra a camada de pasta"
@@ -59,7 +59,7 @@
           "name": "config.rs",
           "desc": {
             "en": "the settings file: the lead-in and lead-out of the cuts and the laser wait",
-            "es": "el fichero de ajustes: la entrada y la salida de los cortes y la espera del láser",
+            "es": "el archivo de ajustes: la entrada y la salida de los cortes y la espera del láser",
             "de": "die Einstellungsdatei: Ein- und Auslauf der Schnitte und die Laser-Wartezeit",
             "fr": "le fichier de réglages : l'entrée et la sortie des coupes et l'attente du laser",
             "it": "il file delle impostazioni: ingresso e uscita dei tagli e l'attesa del laser",
@@ -313,7 +313,7 @@
           "name": "fuzz.rs",
           "desc": {
             "en": "fuzz tests with a fixed seed: damaged files, cuts and odd numbers",
-            "es": "pruebas con semilla fija: ficheros dañados, cortes y números raros",
+            "es": "pruebas con semilla fija: archivos dañados, cortes y números raros",
             "de": "Tests mit festem Startwert: beschädigte Dateien, Abschnitte und seltsame Zahlen",
             "fr": "tests à graine fixe : fichiers abîmés, coupures et nombres étranges",
             "it": "test con seme fisso: file danneggiati, tagli e numeri strani",
@@ -378,7 +378,7 @@
           "name": "leads.rs",
           "desc": {
             "en": "tests of the straight lead-in and lead-out of the cuts and of the settings file",
-            "es": "pruebas de la entrada y la salida rectas de los cortes y del fichero de ajustes",
+            "es": "pruebas de la entrada y la salida rectas de los cortes y del archivo de ajustes",
             "de": "Tests des geraden Ein- und Auslaufs der Schnitte und der Einstellungsdatei",
             "fr": "tests de l'entrée et de la sortie droites des coupes et du fichier de réglages",
             "it": "test dell'ingresso e dell'uscita retti dei tagli e del file delle impostazioni",
@@ -391,7 +391,7 @@
           "name": "reading.rs",
           "desc": {
             "en": "tests of reading files: the size limit, text that is not UTF-8, notices by code",
-            "es": "pruebas de lectura de ficheros: el límite de tamaño, texto que no es UTF-8, avisos por código",
+            "es": "pruebas de lectura de archivos: el límite de tamaño, texto que no es UTF-8, avisos por código",
             "de": "Tests zum Lesen von Dateien: Größenlimit, Text ohne UTF-8, Meldungen nach Code",
             "fr": "tests de lecture des fichiers : la limite de taille, le texte non UTF-8, les avis par code",
             "it": "test di lettura dei file: il limite di dimensione, testo non UTF-8, avvisi per codice",
@@ -443,7 +443,7 @@
           "name": "atomic_write.rs",
           "desc": {
             "en": "tests of the write through a temporary file that is renamed",
-            "es": "pruebas de la escritura por un fichero temporal que se renombra",
+            "es": "pruebas de la escritura por un archivo temporal que se renombra",
             "de": "Tests des Schreibens über eine temporäre Datei, die umbenannt wird",
             "fr": "tests de l'écriture par un fichier temporaire renommé",
             "it": "test della scrittura tramite un file temporaneo rinominato",
@@ -547,7 +547,7 @@
           "name": "dxf_out.rs",
           "desc": {
             "en": "tests of the drawing of the openings: read back, never over a file",
-            "es": "pruebas del dibujo de las aberturas: lectura de vuelta, nunca sobre un fichero",
+            "es": "pruebas del dibujo de las aberturas: lectura de vuelta, nunca sobre un archivo",
             "de": "Tests der Zeichnung der Öffnungen: Rücklesen, nie über eine Datei",
             "fr": "tests du dessin des ouvertures : relecture, jamais sur un fichier existant",
             "it": "test del disegno delle aperture: rilettura, mai sopra un file",
@@ -615,7 +615,7 @@
             "es": "más pruebas: los materiales, la lectura de una capa y los cortes",
             "de": "weitere Tests: die Materialien, das Lesen einer Lage und die Schnitte",
             "fr": "autres tests : les matériaux, la lecture d'une couche et les coupes",
-            "it": "altri test: i materiali, la lettura di uno strato e i tagli",
+            "it": "altri test: i materiali, la lettura di un livello e i tagli",
             "ja": "追加のテスト：材料、層の読み込み、切断",
             "zh": "更多测试：材料、层的读取和切割",
             "pt": "mais testes: os materiais, a leitura de uma camada e os cortes"
@@ -651,7 +651,7 @@
           "name": "private_corpus.rs",
           "desc": {
             "en": "tests of the readers against a private collection of sample files named by EH3D_CORPUS",
-            "es": "pruebas de los lectores con una colección privada de ficheros de muestra indicada por EH3D_CORPUS",
+            "es": "pruebas de los lectores con una colección privada de archivos de muestra indicada por EH3D_CORPUS",
             "de": "Tests der Leser mit einer privaten Sammlung von Beispieldateien, die EH3D_CORPUS nennt",
             "fr": "tests des lecteurs sur une collection privée de fichiers d'exemple désignée par EH3D_CORPUS",
             "it": "test dei lettori su una raccolta privata di file di esempio indicata da EH3D_CORPUS",
@@ -723,7 +723,7 @@
           "name": "stencil.cfg",
           "desc": {
             "en": "the settings file with every default, as `eh3d-stencilcam config` prints it",
-            "es": "el fichero de ajustes con cada valor por defecto, como lo imprime `eh3d-stencilcam config`",
+            "es": "el archivo de ajustes con cada valor por defecto, como lo imprime `eh3d-stencilcam config`",
             "de": "die Einstellungsdatei mit allen Standardwerten, wie `eh3d-stencilcam config` sie ausgibt",
             "fr": "le fichier de réglages avec chaque valeur par défaut, comme l'imprime `eh3d-stencilcam config`",
             "it": "il file delle impostazioni con ogni valore predefinito, come lo stampa `eh3d-stencilcam config`",
