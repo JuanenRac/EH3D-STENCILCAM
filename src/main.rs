@@ -242,6 +242,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     let cmd = args.remove(0);
     if cmd == "gui" {
+        // the window takes one layer at most and the settings file
+        flag(&mut args, "--config")?;
+        if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
+            return Err(format!("{option}: unknown option (see help)"));
+        }
+        finish(&args, 1)?;
         // a build with the window never gets here (main opens it): this one is only a command line
         return Err("this build has no window: build it with --features gui".into());
     }
