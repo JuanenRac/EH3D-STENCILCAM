@@ -21,6 +21,15 @@ fn run(args: &[&str]) -> (bool, String) {
 
 #[test]
 fn a_layer_with_pads_that_cannot_be_opened_is_not_written_unless_forced() {
+    // the help of a command is asked for with --help or -h after it, and that is not a wrong use
+    for flag in ["--help", "-h"] {
+        let help = std::process::Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+            .args(["convert", flag])
+            .output()
+            .expect("the program runs");
+        assert_eq!(help.status.code(), Some(0), "convert {flag}");
+        assert!(!help.stdout.is_empty(), "convert {flag}");
+    }
     let dir = std::env::temp_dir().join(format!("eh3d_stencil_cli_{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let layer = dir.join("paste.gtp");
