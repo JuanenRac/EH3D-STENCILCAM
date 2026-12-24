@@ -36,7 +36,7 @@ pub fn too_large_message(size: usize, limit: usize, lang: &str) -> String {
     };
     let (s, l) = (human(size), human(limit));
     match lang {
-        "es" => format!("el fichero supera el límite ({s} frente a {l}); use --max-bytes si es correcto"),
+        "es" => format!("el archivo supera el límite ({s} frente a {l}); use --max-bytes si es correcto"),
         "de" => format!("die Datei überschreitet die Grenze ({s} gegenüber {l}); --max-bytes verwenden, wenn das richtig ist"),
         "fr" => format!("le fichier dépasse la limite ({s} contre {l}) ; utilisez --max-bytes si c'est voulu"),
         "it" => format!("il file supera il limite ({s} contro {l}); usare --max-bytes se è corretto"),
