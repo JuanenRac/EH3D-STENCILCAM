@@ -8,7 +8,7 @@ use std::fs;
 use std::process::Command;
 
 const GOOD: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,1.0X0.5*%\nD10*\nX20000Y20000D03*\nM02*\n";
-const NO_UNITS: &[u8] = b"%FSLAX24Y24*%\n%ADD10R,1.0X0.5*%\nD10*\nX20000Y20000D03*\nM02*\n";
+const NO_END: &[u8] = b"%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,1.0X0.5*%\nD10*\nX20000Y20000D03*\n";
 
 fn latin1() -> Vec<u8> {
     // a comment with an e with an acute accent written as one byte (Latin-1), which is not UTF-8
@@ -48,13 +48,13 @@ fn a_notice_is_hidden_by_its_code_not_by_its_text() {
     let r = read_layer(&latin1(), 1 << 20, &hide).unwrap();
     assert!(r.shown.is_empty(), "{:?}", r.shown);
     // the other notices stay
-    let r = read_layer(NO_UNITS, 1 << 20, &hide).unwrap();
+    let r = read_layer(NO_END, 1 << 20, &hide).unwrap();
     assert!(
-        r.shown.iter().any(|l| l.contains("[units-missing]")),
+        r.shown.iter().any(|l| l.contains("[end-missing]")),
         "{:?}",
         r.shown
     );
-    let r = read_layer(NO_UNITS, 1 << 20, &hidden_codes("units-missing").unwrap()).unwrap();
+    let r = read_layer(NO_END, 1 << 20, &hidden_codes("end-missing").unwrap()).unwrap();
     assert!(r.shown.is_empty());
 }
 
@@ -86,14 +86,14 @@ fn the_command_line_applies_the_limit_and_the_filter() {
     let dir = std::env::temp_dir().join(format!("eh3d_stencil_read_{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let layer = dir.join("paste.gtp");
-    fs::write(&layer, NO_UNITS).unwrap();
+    fs::write(&layer, NO_END).unwrap();
     let l = layer.to_str().unwrap();
     let (ok, why) = run(&["check", l, "--thickness", "0.1", "--max-bytes", "10"]);
     assert!(!ok && why.contains("above the limit"), "{why}");
     let (_, why) = run(&["check", l, "--thickness", "0.1"]);
-    assert!(why.contains("[units-missing]"), "{why}");
-    let (_, why) = run(&["check", l, "--thickness", "0.1", "--hide", "units-missing"]);
-    assert!(!why.contains("units-missing"), "{why}");
+    assert!(why.contains("[end-missing]"), "{why}");
+    let (_, why) = run(&["check", l, "--thickness", "0.1", "--hide", "end-missing"]);
+    assert!(!why.contains("end-missing"), "{why}");
     let (ok, why) = run(&["check", l, "--hide", "no-such-code"]);
     assert!(!ok && why.contains("not a code"), "{why}");
     let _ = fs::remove_dir_all(&dir);
