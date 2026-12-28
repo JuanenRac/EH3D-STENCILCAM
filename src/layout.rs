@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 //! What changes the openings after the pads are read (requirements `STNC-063` and `STNC-064`): an extra reduction by the form of the opening, a large rectangle split into
-//! panes (a "window pane", so that a thermal pad is not one big hole) and a board repeated as a panel. Everything is off by default.
+//! panes (a "window pane", so that a thermal pad is not one big hole) and a board repeated as a panel, with all or every second board turned. Everything is off by default.
 
 use crate::openings::{shrunk, Form, Opening};
 use crate::polygon::Ring;
@@ -24,6 +24,47 @@ pub const MAX_PANEL_COUNT: u32 = 50;
 pub const MAX_PANEL_PITCH_MM: f64 = 2000.0;
 /// The most openings (and polygons) a panel or the panes may give.
 pub const MAX_OPENINGS: usize = 200_000;
+
+/// Which boards of a panel are turned by `panel_turn_deg`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TurnEvery {
+    /// Every board.
+    #[default]
+    All,
+    /// Every second column: the second, the fourth and so on.
+    Columns,
+    /// Every second row.
+    Rows,
+    /// Every second board of the panel, as the squares of one colour of a draughts board.
+    Checker,
+}
+
+impl TurnEvery {
+    pub const NAMES: [&'static str; 4] = ["all", "columns", "rows", "checker"];
+
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+
+    pub fn parse(text: &str) -> Option<TurnEvery> {
+        match text.trim() {
+            "all" => Some(TurnEvery::All),
+            "columns" => Some(TurnEvery::Columns),
+            "rows" => Some(TurnEvery::Rows),
+            "checker" => Some(TurnEvery::Checker),
+            _ => None,
+        }
+    }
+
+    fn turns(self, column: u32, row: u32) -> bool {
+        match self {
+            TurnEvery::All => true,
+            TurnEvery::Columns => column % 2 == 1,
+            TurnEvery::Rows => row % 2 == 1,
+            TurnEvery::Checker => (column + row) % 2 == 1,
+        }
+    }
+}
 
 /// What is done to the openings. The default changes nothing.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +89,13 @@ pub struct Layout {
     pub panel_pitch_x_mm: f64,
     /// The distance from a board to the next one of the same column, in mm.
     pub panel_pitch_y_mm: f64,
+    /// The boards that are turned are turned by this, counterclockwise: 0, 90, 180 or 270 degrees.
+    pub turn_deg: u32,
+    /// Which boards are turned.
+    pub turn_every: TurnEvery,
+    /// The point a board is turned about, as the paste layer gives it (both or none; none takes the middle of the box of its openings).
+    pub turn_center_x_mm: Option<f64>,
+    pub turn_center_y_mm: Option<f64>,
 }
 
 impl Default for Layout {
@@ -63,6 +111,10 @@ impl Default for Layout {
             panel_rows: 1,
             panel_pitch_x_mm: 0.0,
             panel_pitch_y_mm: 0.0,
+            turn_deg: 0,
+            turn_every: TurnEvery::All,
+            turn_center_x_mm: None,
+            turn_center_y_mm: None,
         }
     }
 }
@@ -130,7 +182,56 @@ impl Layout {
                 ));
             }
         }
-        Ok(())
+        if ![0, 90, 180, 270].contains(&self.turn_deg) {
+            return Err(format!(
+                "panel_turn_deg is {}: it must be 0, 90, 180 or 270",
+                self.turn_deg
+            ));
+        }
+        match (self.turn_center_x_mm, self.turn_center_y_mm) {
+            (None, None) => Ok(()),
+            (Some(x), Some(y)) => {
+                let most = MAX_PANEL_PITCH_MM;
+                within("panel_turn_center_x_mm", x, -most, most)?;
+                within("panel_turn_center_y_mm", y, -most, most)
+            }
+            _ => Err("panel_turn_center_x_mm and panel_turn_center_y_mm go together".to_string()),
+        }
+    }
+
+    /// One board turned by `turn_deg` about its centre.
+    fn turned(&self, openings: &[Opening], polygons: &[Ring]) -> (Vec<Opening>, Vec<Ring>) {
+        let (cx, cy) = match (self.turn_center_x_mm, self.turn_center_y_mm) {
+            (Some(x), Some(y)) => (x, y),
+            _ => middle(openings, polygons),
+        };
+        let deg = self.turn_deg;
+        let turn = |x: f64, y: f64| {
+            let (dx, dy) = (x - cx, y - cy);
+            match deg {
+                90 => (cx - dy, cy + dx),
+                180 => (cx - dx, cy - dy),
+                270 => (cx + dy, cy - dx),
+                _ => (x, y),
+            }
+        };
+        let openings = openings
+            .iter()
+            .map(|o| {
+                let (x, y) = turn(o.x, o.y);
+                let (w, h) = if deg == 90 || deg == 270 {
+                    (o.h, o.w)
+                } else {
+                    (o.w, o.h)
+                };
+                Opening { x, y, w, h, ..*o }
+            })
+            .collect();
+        let polygons = polygons
+            .iter()
+            .map(|r| r.iter().map(|p| turn(p.0, p.1)).collect())
+            .collect();
+        (openings, polygons)
     }
 
     /// The openings and the polygons of one board repeated as the panel says, row by row from the lower left board.
@@ -149,8 +250,15 @@ impl Layout {
         }
         let mut out = Vec::with_capacity(openings.len() * copies);
         let mut rings = Vec::with_capacity(polygons.len() * copies);
+        let other = (self.turn_deg != 0).then(|| self.turned(openings, polygons));
         for row in 0..self.panel_rows {
             for column in 0..self.panel_columns {
+                let (openings, polygons) = match &other {
+                    Some((o, r)) if self.turn_every.turns(column, row) => {
+                        (o.as_slice(), r.as_slice())
+                    }
+                    _ => (openings, polygons),
+                };
                 let dx = f64::from(column) * self.panel_pitch_x_mm;
                 let dy = f64::from(row) * self.panel_pitch_y_mm;
                 out.extend(openings.iter().map(|o| Opening {
@@ -225,6 +333,32 @@ impl Layout {
         }
         Ok(out)
     }
+}
+
+/// The middle of the box of the openings and the polygons of a board.
+fn middle(openings: &[Opening], polygons: &[Ring]) -> (f64, f64) {
+    let corners = openings
+        .iter()
+        .flat_map(|o| {
+            [
+                (o.x - o.w / 2.0, o.y - o.h / 2.0),
+                (o.x + o.w / 2.0, o.y + o.h / 2.0),
+            ]
+        })
+        .chain(polygons.iter().flatten().copied());
+    let mut b = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for p in corners {
+        b = (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1));
+    }
+    if b.0 > b.2 {
+        return (0.0, 0.0);
+    }
+    ((b.0 + b.2) / 2.0, (b.1 + b.3) / 2.0)
 }
 
 /// The opening with `by` taken from each side.

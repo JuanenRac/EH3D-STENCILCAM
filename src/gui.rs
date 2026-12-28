@@ -10,8 +10,8 @@ use crate::browse::{self, Browser};
 use crate::lang::{fill, Lang, Msg};
 use crate::shot::{ShotRequest, ShotTheme, PATIENCE_FRAMES};
 use crate::window::{
-    material_msg, Window, CONFIG_EXTENSIONS, LAYER_EXTENSIONS, MATERIALS, SHAPE_LEAD_KEYS,
-    TABLE_EXTENSIONS,
+    material_msg, Window, CONFIG_EXTENSIONS, LAYER_EXTENSIONS, LAYOUT_KEYS, MATERIALS,
+    SHAPE_LEAD_KEYS, TABLE_EXTENSIONS,
 };
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, Pos2, Rect, Stroke, Vec2,
@@ -267,7 +267,7 @@ impl App {
                     }
                     for i in 0..self.win.fields.len() {
                         let key = self.win.fields[i].key;
-                        if !SHAPE_LEAD_KEYS.contains(&key) {
+                        if !SHAPE_LEAD_KEYS.contains(&key) && !LAYOUT_KEYS.contains(&key) {
                             self.parameter(ui, i);
                         }
                         // after the leads of every opening come the ones of one form, closed until wanted
@@ -283,6 +283,15 @@ impl App {
                                 });
                         }
                     }
+                    egui::CollapsingHeader::new(Msg::LayoutGroup.tr(lang))
+                        .id_salt("layout")
+                        .show(ui, |ui| {
+                            for key in LAYOUT_KEYS {
+                                if let Some(k) = self.win.field_index(key) {
+                                    self.parameter(ui, k);
+                                }
+                            }
+                        });
                     ui.add_space(8.0);
                     let mut mirror = self.win.mirror;
                     if ui.checkbox(&mut mirror, Msg::Mirror.tr(lang)).changed() {

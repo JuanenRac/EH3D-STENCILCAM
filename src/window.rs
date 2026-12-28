@@ -14,9 +14,10 @@ use crate::dxf_out;
 use crate::eh3dfile;
 use crate::lang::{fill, Lang, Msg};
 use crate::layer::{read_layer, read_layer_file};
+use crate::layout::Layout;
 use crate::openings::{
-    deduplicated, from_gerber_rules, narrow_webs, ratios, shrunk, weak_with, Limits, NarrowWeb,
-    Opening, Ratios, ShapeRules,
+    deduplicated, from_gerber_rules, ratios, shrunk, weak_with, Limits, NarrowWeb, Opening, Ratios,
+    ShapeRules,
 };
 use crate::output::{
     duration_text, estimate_time_with_forms, forms, gcode_with_form_leads, hpgl, move_to_origin,
@@ -70,6 +71,63 @@ pub const SHAPE_LEAD_KEYS: [&str; 4] = [
     "lead_out_rect_mm",
 ];
 
+/// The parameters of the layout (extra reductions, panes, panel and turn of its boards): the keys of the settings file, shown together.
+pub const LAYOUT_KEYS: [&str; 14] = [
+    "extra_reduction_round_mm",
+    "extra_reduction_rect_mm",
+    "extra_reduction_obround_mm",
+    "windowpane_min_mm",
+    "windowpane_pane_mm",
+    "windowpane_web_mm",
+    "panel_columns",
+    "panel_rows",
+    "panel_pitch_x_mm",
+    "panel_pitch_y_mm",
+    "panel_turn_deg",
+    "panel_turn_every",
+    "panel_turn_center_x_mm",
+    "panel_turn_center_y_mm",
+];
+
+/// The sentence that names each of [`LAYOUT_KEYS`].
+const LAYOUT_LABELS: [Msg; 14] = [
+    Msg::ExtraRound,
+    Msg::ExtraRect,
+    Msg::ExtraObround,
+    Msg::PaneFrom,
+    Msg::PaneSize,
+    Msg::PaneWeb,
+    Msg::PanelColumns,
+    Msg::PanelRows,
+    Msg::PitchX,
+    Msg::PitchY,
+    Msg::PanelTurn,
+    Msg::TurnWhich,
+    Msg::TurnCenterX,
+    Msg::TurnCenterY,
+];
+
+/// The text of each of [`LAYOUT_KEYS`] for a layout.
+fn layout_texts(l: &Layout) -> [String; 14] {
+    let opt = |v: Option<f64>| v.map(|v| v.to_string()).unwrap_or_default();
+    [
+        l.extra_round_mm.to_string(),
+        l.extra_rect_mm.to_string(),
+        l.extra_obround_mm.to_string(),
+        l.pane_min_mm.to_string(),
+        l.pane_mm.to_string(),
+        l.pane_web_mm.to_string(),
+        l.panel_columns.to_string(),
+        l.panel_rows.to_string(),
+        l.panel_pitch_x_mm.to_string(),
+        l.panel_pitch_y_mm.to_string(),
+        l.turn_deg.to_string(),
+        l.turn_every.name().to_string(),
+        opt(l.turn_center_x_mm),
+        opt(l.turn_center_y_mm),
+    ]
+}
+
 /// The parameters the window offers, in the order they are shown: the four of the profile of the material, the feed and the power of the laser, and then how the contours are cut
 /// (the leads, the wait of the laser and the passes) and where (the origin and the bed, both empty for none). Their starting values are those of the command line.
 pub fn default_fields(material: Material) -> Vec<Field> {
@@ -107,6 +165,15 @@ pub fn default_fields(material: Material) -> Vec<Field> {
         f("bed_width", Msg::BedWidth, String::new()),
         f("bed_height", Msg::BedHeight, String::new()),
     ]
+    .into_iter()
+    .chain(
+        LAYOUT_KEYS
+            .into_iter()
+            .zip(LAYOUT_LABELS)
+            .zip(layout_texts(&Layout::default()))
+            .map(|((key, label), text)| f(key, label, text)),
+    )
+    .collect()
 }
 
 /// The parameters of the material and of the laser, the first of the list: every one is a number that must be there.
@@ -556,6 +623,20 @@ impl Window {
         })
     }
 
+    /// The layout from the values typed, read as the settings file reads them; an empty one keeps its default.
+    pub fn layout(&self) -> Result<Layout, Status> {
+        let mut layout = Layout::default();
+        for key in LAYOUT_KEYS {
+            let (label, text) = self.field(key);
+            if !text.is_empty() {
+                config::layout_key(&mut layout, key, text)
+                    .map_err(|why| Status::BadValue { label, why })?;
+            }
+        }
+        layout.validate().map_err(Status::Failed)?;
+        Ok(layout)
+    }
+
     /// Changes the text of a parameter and works the stencil out again.
     pub fn set_field(&mut self, index: usize, text: String) {
         if let Some(f) = self.fields.get_mut(index) {
@@ -652,7 +733,8 @@ impl Window {
             ("laser_wait_s", settings.laser_wait_s.to_string()),
             ("passes", settings.passes.to_string()),
         ];
-        for (key, value) in values {
+        let layout = LAYOUT_KEYS.into_iter().zip(layout_texts(&settings.layout));
+        for (key, value) in values.into_iter().chain(layout) {
             if let Some(k) = self.field_index(key) {
                 self.fields[k].text = value;
             }
@@ -1200,7 +1282,18 @@ impl Window {
             .map(|l| l.polygons.clone())
             .unwrap_or_default();
         // the panel, the turn for the bottom side and the shapes, in the order of the command line
-        let layout = self.config.layout;
+        let layout = match self.layout() {
+            Ok(v) => v,
+            Err(st) => {
+                self.openings.clear();
+                self.polygons.clear();
+                self.cuts.clear();
+                self.weak.clear();
+                self.ratios.clear();
+                self.status = st;
+                return false;
+            }
+        };
         let laid = layout.panel(&raw, &rings).and_then(|(raw, rings)| {
             let (raw, rings) = if self.mirror {
                 polygon::mirrored_with(&raw, &rings)
@@ -1235,7 +1328,7 @@ impl Window {
         let min_web = self.config.min_web_mm;
         let found = shown.and_then(|s| {
             let rings = shown_rings?;
-            let webs = narrow_webs(&s, min_web);
+            let webs = polygon::narrow_webs_with(&s, &rings, min_web);
             let mut all = s
                 .iter()
                 .map(|o| ratios(o, p.thickness_mm))

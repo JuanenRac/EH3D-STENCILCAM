@@ -12,6 +12,7 @@
 //! A line that makes no sense is an error that says its number.
 
 use crate::layout::Layout;
+use crate::layout::TurnEvery;
 use crate::output::{FormLeads, Lead, MAX_LEAD_MM};
 use eh3d_gerberviewer::compose::Compose;
 
@@ -88,7 +89,7 @@ pub struct Settings {
 }
 
 /// Every key of `stencil.cfg` but those of the link to the EH3D server.
-pub const KEYS: [&str; 35] = [
+pub const KEYS: [&str; 39] = [
     "lead_in_mm",
     "lead_out_mm",
     "laser_wait_s",
@@ -121,6 +122,10 @@ pub const KEYS: [&str; 35] = [
     "panel_rows",
     "panel_pitch_x_mm",
     "panel_pitch_y_mm",
+    "panel_turn_deg",
+    "panel_turn_every",
+    "panel_turn_center_x_mm",
+    "panel_turn_center_y_mm",
     "compare_tolerance_mm",
     "sheet_file",
     "sheet_name",
@@ -336,13 +341,22 @@ pub fn parse_count(name: &str, text: &str) -> Result<u32, String> {
         .ok_or_else(|| format!("{name} '{text}' must be a whole number from 1 to {most}"))
 }
 
+/// The turn of the boards of a panel, in degrees.
+pub fn parse_turn(name: &str, text: &str) -> Result<u32, String> {
+    text.trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|v| [0, 90, 180, 270].contains(v))
+        .ok_or_else(|| format!("{name} '{text}' must be 0, 90, 180 or 270"))
+}
+
 /// The tolerance of `compare`, from 0 to 5 mm.
 pub fn parse_tolerance(name: &str, text: &str) -> Result<f64, String> {
     number_in(name, text, crate::compare::MAX_TOLERANCE_MM, "mm")
 }
 
 /// Puts the value of a key of the layout where it belongs, with its own range.
-fn layout_key(layout: &mut Layout, name: &str, value: &str) -> Result<(), String> {
+pub fn layout_key(layout: &mut Layout, name: &str, value: &str) -> Result<(), String> {
     use crate::layout::{MAX_EXTRA_REDUCTION_MM, MAX_PANEL_PITCH_MM, MAX_PANE_MIN_MM};
     use crate::layout::{PANE_RANGE_MM, PANE_WEB_RANGE_MM};
     let extra = (-MAX_EXTRA_REDUCTION_MM, MAX_EXTRA_REDUCTION_MM);
@@ -354,6 +368,28 @@ fn layout_key(layout: &mut Layout, name: &str, value: &str) -> Result<(), String
         }
         "panel_rows" => {
             layout.panel_rows = parse_count(name, value)?;
+            return Ok(());
+        }
+        "panel_turn_deg" => {
+            layout.turn_deg = parse_turn(name, value)?;
+            return Ok(());
+        }
+        "panel_turn_every" => {
+            layout.turn_every = TurnEvery::parse(value).ok_or_else(|| {
+                format!(
+                    "{name} '{value}' must be one of: {}",
+                    TurnEvery::NAMES.join(", ")
+                )
+            })?;
+            return Ok(());
+        }
+        "panel_turn_center_x_mm" | "panel_turn_center_y_mm" => {
+            let v = number_between(name, value, (-MAX_PANEL_PITCH_MM, MAX_PANEL_PITCH_MM))?;
+            if name == "panel_turn_center_x_mm" {
+                layout.turn_center_x_mm = Some(v);
+            } else {
+                layout.turn_center_y_mm = Some(v);
+            }
             return Ok(());
         }
         "extra_reduction_round_mm" => (&mut layout.extra_round_mm, extra),
@@ -531,7 +567,7 @@ pub fn sheet_choice(text: &str) -> (Option<String>, Option<String>) {
 pub fn default_file() -> String {
     let d = Settings::default();
     format!(
-        "# EH3D-STENCILCAM settings\n# the straight lead-in before each contour, tangent to its first segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_in_mm = {}\n# the straight lead-out after each contour, tangent to its last segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_out_mm = {}\n# the wait after the laser is switched on (0 to {MAX_LASER_WAIT_S} seconds, 0 for none)\nlaser_wait_s = {}\n# the speed of the moves with the laser off, to estimate the time of the job (100 to 100000 mm/min, 0 for no estimate)\nrapid_mm_min = {}\n# the leads of a round opening and of a rectangular one, when they are not the ones above (0 to {MAX_LEAD_MM} mm); take the # off to use them\n# lead_in_round_mm = {}\n# lead_out_round_mm = {}\n# lead_in_rect_mm = {}\n# lead_out_rect_mm = {}\n# the speed of the cut (1 to 30000 mm/min)\nfeed_mm_min = {}\n# the top of the laser power scale, the S of the G-code (1 to 100000)\nsmax = {}\n# how many times every contour is cut (1 to {MAX_PASSES}; more for a thick material)\npasses = {}\n# the narrowest web, the sheet that stays between two openings, that is not warned about (0 to {MAX_MIN_WEB_MM} mm, 0 for no warning)\nmin_web_mm = {}\n# the smallest aspect ratio, the smaller side of an opening over the thickness of the sheet, that releases the paste ({} to {}; 1.5 by the IPC guideline)\nmin_aspect = {}\n# the smallest area ratio, the area of an opening over the area of its walls, that releases the paste ({} to {}; 0.66 by the IPC guideline)\nmin_area = {}\n# a region (a pad drawn as an outline) that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle (0 to {MAX_REGION_FIT_PERCENT}; 0 opens only an exact rectangle)\nregion_fit_percent = {}\n# join the shapes of one flash of a macro (a rounded pad drawn as a polygon, circles and lines) into one opening before it is reduced (yes or no; no makes an opening of each shape)\nunite_flash_shapes = {}\n# follow the outline of a region that is not a rectangle and of a track at an angle, as the laser finds it (yes or no; no leaves them out and says so; yes measures their ratios of the paste with their area and edge and writes them to G-code, HP-GL and a drawing)\npolygon_openings = {}\n# compose a layer with clear polarity, block apertures or apertures that are not one solid shape (yes or no; no draws them as solid copper or leaves them out, and says so)\ncompose_layers = {}\n# the most commands of a file once its step and repeat blocks are written out (0 to {MAX_COMPOSE_LIMIT}; past it a block is drawn once, and it is said)\nstep_repeat_max_commands = {}\n# the most objects of a composed layer (1 to {MAX_COMPOSE_LIMIT})\ncompose_max_items = {}\n# the most times a clear shape cuts a shape of a composed layer (0 to {MAX_COMPOSE_LIMIT}; past it what is left is said as not drawn exactly)\ncompose_max_cuts = {}\n# check: a run that finds nothing but could not look at part of the layer (a part that cannot become an opening, a file that may be cut short, no opening at all) ends with 1 (yes or no; yes ends it with 0)\ninconclusive_exit_zero = {}\n# taken from each side of the openings of one form on top of the reduction of the material ({} to {} mm, negative makes them larger)\nextra_reduction_round_mm = {}\nextra_reduction_rect_mm = {}\nextra_reduction_obround_mm = {}\n# split a rectangle whose smaller side is at least this into panes, so that a thermal pad is not one hole (0 to 50 mm, 0 for none)\nwindowpane_min_mm = {}\n# the largest side of a pane (0.2 to 20 mm) and the sheet that stays between two panes (0.05 to 5 mm)\nwindowpane_pane_mm = {}\nwindowpane_web_mm = {}\n# a panel: how many boards side by side and one above another (1 to 50) and the distance from a board to the next one (0 to 2000 mm, needed with more than one)\npanel_columns = {}\npanel_rows = {}\npanel_pitch_x_mm = {}\npanel_pitch_y_mm = {}\n# compare: how far an opening of the drawing may go past its pad before it is said (0 to 5 mm)\ncompare_tolerance_mm = {}\n# the sheet of the stencil material in the table of sheets that the tool crib exports (export-sheets-csv): its thickness, reduction of the openings, kerf and ratio limits replace those of the material; take the # off to use it\n# sheet_file = sheets.csv\n# sheet_name = Mylar 0.12\n",
+        "# EH3D-STENCILCAM settings\n# the straight lead-in before each contour, tangent to its first segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_in_mm = {}\n# the straight lead-out after each contour, tangent to its last segment (0 to {MAX_LEAD_MM} mm, 0 for none)\nlead_out_mm = {}\n# the wait after the laser is switched on (0 to {MAX_LASER_WAIT_S} seconds, 0 for none)\nlaser_wait_s = {}\n# the speed of the moves with the laser off, to estimate the time of the job (100 to 100000 mm/min, 0 for no estimate)\nrapid_mm_min = {}\n# the leads of a round opening and of a rectangular one, when they are not the ones above (0 to {MAX_LEAD_MM} mm); take the # off to use them\n# lead_in_round_mm = {}\n# lead_out_round_mm = {}\n# lead_in_rect_mm = {}\n# lead_out_rect_mm = {}\n# the speed of the cut (1 to 30000 mm/min)\nfeed_mm_min = {}\n# the top of the laser power scale, the S of the G-code (1 to 100000)\nsmax = {}\n# how many times every contour is cut (1 to {MAX_PASSES}; more for a thick material)\npasses = {}\n# the narrowest web, the sheet that stays between two openings, that is not warned about (0 to {MAX_MIN_WEB_MM} mm, 0 for no warning)\nmin_web_mm = {}\n# the smallest aspect ratio, the smaller side of an opening over the thickness of the sheet, that releases the paste ({} to {}; 1.5 by the IPC guideline)\nmin_aspect = {}\n# the smallest area ratio, the area of an opening over the area of its walls, that releases the paste ({} to {}; 0.66 by the IPC guideline)\nmin_area = {}\n# a region (a pad drawn as an outline) that fills at least 100 minus this percent of its enclosing rectangle is opened as that rectangle (0 to {MAX_REGION_FIT_PERCENT}; 0 opens only an exact rectangle)\nregion_fit_percent = {}\n# join the shapes of one flash of a macro (a rounded pad drawn as a polygon, circles and lines) into one opening before it is reduced (yes or no; no makes an opening of each shape)\nunite_flash_shapes = {}\n# follow the outline of a region that is not a rectangle and of a track at an angle, as the laser finds it (yes or no; no leaves them out and says so; yes measures their ratios of the paste with their area and edge and writes them to G-code, HP-GL and a drawing)\npolygon_openings = {}\n# compose a layer with clear polarity, block apertures or apertures that are not one solid shape (yes or no; no draws them as solid copper or leaves them out, and says so)\ncompose_layers = {}\n# the most commands of a file once its step and repeat blocks are written out (0 to {MAX_COMPOSE_LIMIT}; past it a block is drawn once, and it is said)\nstep_repeat_max_commands = {}\n# the most objects of a composed layer (1 to {MAX_COMPOSE_LIMIT})\ncompose_max_items = {}\n# the most times a clear shape cuts a shape of a composed layer (0 to {MAX_COMPOSE_LIMIT}; past it what is left is said as not drawn exactly)\ncompose_max_cuts = {}\n# check: a run that finds nothing but could not look at part of the layer (a part that cannot become an opening, a file that may be cut short, no opening at all) ends with 1 (yes or no; yes ends it with 0)\ninconclusive_exit_zero = {}\n# taken from each side of the openings of one form on top of the reduction of the material ({} to {} mm, negative makes them larger)\nextra_reduction_round_mm = {}\nextra_reduction_rect_mm = {}\nextra_reduction_obround_mm = {}\n# split a rectangle whose smaller side is at least this into panes, so that a thermal pad is not one hole (0 to 50 mm, 0 for none)\nwindowpane_min_mm = {}\n# the largest side of a pane (0.2 to 20 mm) and the sheet that stays between two panes (0.05 to 5 mm)\nwindowpane_pane_mm = {}\nwindowpane_web_mm = {}\n# a panel: how many boards side by side and one above another (1 to 50) and the distance from a board to the next one (0 to 2000 mm, needed with more than one)\npanel_columns = {}\npanel_rows = {}\npanel_pitch_x_mm = {}\npanel_pitch_y_mm = {}\n# turn boards of the panel by 0, 90, 180 or 270 degrees counterclockwise: all of them, every second column, every second row or every second board (all, columns, rows, checker)\npanel_turn_deg = {}\npanel_turn_every = {}\n# the point a board is turned about, both or none; with none it is the middle of the box of its openings; take the # off to use them\n# panel_turn_center_x_mm = 0\n# panel_turn_center_y_mm = 0\n# compare: how far an opening of the drawing may go past its pad before it is said (0 to 5 mm)\ncompare_tolerance_mm = {}\n# the sheet of the stencil material in the table of sheets that the tool crib exports (export-sheets-csv): its thickness, reduction of the openings, kerf and ratio limits replace those of the material; take the # off to use it\n# sheet_file = sheets.csv\n# sheet_name = Mylar 0.12\n",
         d.lead_in_mm,
         d.lead_out_mm,
         d.laser_wait_s,
@@ -570,6 +606,8 @@ pub fn default_file() -> String {
         d.layout.panel_rows,
         d.layout.panel_pitch_x_mm,
         d.layout.panel_pitch_y_mm,
+        d.layout.turn_deg,
+        d.layout.turn_every.name(),
         d.compare_tolerance_mm
     )
 }

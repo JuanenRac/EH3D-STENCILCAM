@@ -375,6 +375,19 @@
           }
         },
         {
+          "name": "panel_turn.rs",
+          "desc": {
+            "en": "turned boards of a panel, webs of polygons and the layout in the window",
+            "es": "placas giradas de un panel, puentes de los polígonos y la disposición en la ventana",
+            "de": "gedrehte Platinen eines Nutzens, Stege der Polygone und die Aufteilung im Fenster",
+            "fr": "cartes tournées d'un panneau, ponts des polygones et la disposition dans la fenêtre",
+            "it": "schede ruotate di un pannello, ponti dei poligoni e la disposizione nella finestra",
+            "ja": "面付けの回転、多角形の桟、ウィンドウのレイアウト値",
+            "zh": "拼板旋转、多边形连筋与窗口中的版面值",
+            "pt": "placas rodadas de um painel, pontes dos polígonos e a disposição na janela"
+          }
+        },
+        {
           "name": "leads.rs",
           "desc": {
             "en": "tests of the straight lead-in and lead-out of the cuts and of the settings file",
