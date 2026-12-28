@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 380 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 385 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.5` |
 | 成熟度 | 可用 |
-| 测试 | 380 |
+| 测试 | 385 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-stencilcam` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 380 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
+| 测试 | 🟡 | 385 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入锡膏层、选择材料、编辑参数、查看焊盘和切割路径（锡膏无法脱出的开口为红色）、缩放和平移、导出；其逻辑已测试，但尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -109,7 +109,7 @@ EH3D-STENCILCAM 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **工具库的板材：** `--sheet-file SHEETS.csv --sheet NAME`（或 `stencil.cfg` 中的 `sheet_file` 和 `sheet_name`）从工具库导出的板材表（`export-sheets-csv`）中取一块板材：其厚度、每个开口每边的缩小量、切缝宽度（切缝为 0 时取 `--crib` 中激光的光束宽度）和比值限制会取代材料的对应值。列按名称查找，文件按大小（1 MiB）和行数限制读取，每个错误都指出其行号，命令行优先于板材，板材优先于设置文件。没有任何数值是本程序的默认值：限制为 0 表示不设限。窗口会显示所选板材。
 * **以图纸作为输出：** `convert 图层 输出.dxf` 按模板实际的样子，把开口写成以毫米为单位的圆和矩形，本程序可以把它们读回；长圆形开口会被拒绝（`--force` 可将其略去），已存在的文件绝不会被替换，除非给出 `--overwrite`（默认的 `--create` 会拒绝）。圆角焊盘同样无法绘制，按长圆形处理。 多边形（`polygon_openings`）随后以由其角点组成的闭合多段线写出，含有这种多段线的图纸会被读回为多边形。
 * **窗口读取 `stencil.cfg`、提示过窄的连桥并可输出图纸：** 它像 `--config` 一样读取设置文件（*设置文件...* 按钮、拖入的 `.cfg` 或 `gui --config 文件`），范围和拒绝条件相同，并使用其中指定的片材和预计时间；它列出连桥窄于 `min_web_mm` 的开口对；以 `.dxf` 结尾的名称会得到与 `convert` 相同的图纸，且从不覆盖已有文件。
-* **缩小、分格、拼板与比较：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）对某一形状开孔的每条边再多缩或少缩；`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）把大矩形分成多个小格，使散热焊盘不再是一个大孔；`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）重复排布电路板。默认全部关闭，写在 `stencil.cfg` 中，窗口同样遵循。`compare LAYER.gtp STENCIL.dxf` 指出哪些焊盘没有开孔、哪些开孔不在任何焊盘上或超出焊盘（`compare_tolerance_mm`、`--tolerance`），以及焊盘面积中开孔所占的比例。仅在计算机上测试过：尚未印刷过锡膏。
+* **缩小、分格、拼板与比较：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）对某一形状开孔的每条边再多缩或少缩；`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）把大矩形分成多个小格，使散热焊盘不再是一个大孔；`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）重复排布电路板。默认全部关闭，写在 `stencil.cfg` 中，窗口同样遵循。`compare LAYER.gtp STENCIL.dxf` 指出哪些焊盘没有开孔、哪些开孔不在任何焊盘上或超出焊盘（`compare_tolerance_mm`、`--tolerance`），以及焊盘面积中开孔所占的比例。仅在计算机上测试过：尚未印刷过锡膏。拼板中的电路板可以旋转：`panel_turn_deg`（`--panel-turn`）、`panel_turn_every`（`--panel-turn-every`：all、columns、rows、checker）以及 `panel_turn_center_x_mm`、`panel_turn_center_y_mm`（`--panel-turn-center X,Y`）。窗口为这些值各提供一个输入框，窄连筋检查也包括多边形。
 
 ## 🔒 安全与防护
 
@@ -138,7 +138,7 @@ eh3d-stencilcam [gui] [LAYER.gtp]
 eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
 convert and check also take [--max-bytes N] [--hide CODE[,CODE]] [--arc-tolerance MM] [--polygons | --no-polygons]
 eh3d-stencilcam compare LAYER.gtp STENCIL.dxf [--tolerance MM] [--panel CxR --panel-pitch X,Y] [--mirror] [--json]
-convert and check also take [--extra-reduction-round|rect|obround MM] [--windowpane-min MM] [--windowpane-pane MM] [--windowpane-web MM] [--panel CxR] [--panel-pitch X,Y]
+convert and check also take [--extra-reduction-round|rect|obround MM] [--windowpane-min MM] [--windowpane-pane MM] [--windowpane-web MM] [--panel CxR] [--panel-pitch X,Y] [--panel-turn DEG] [--panel-turn-every WHICH] [--panel-turn-center X,Y]
 ```
 
 **套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支，即一个 `.eh3dproj` 包）的图层和项目中保存的钢网；`project convert FILE.eh3d [--layer NAME] [--plt]` 用与 `convert` 相同的选项和拒绝条件，把作业的每个锡膏层（或指定的图层）转换为钢网，并连同该图层的副本和来源分支的内容只保存到 `stencilcam/` 分支。之后作业如有改动，`project info` 会提示钢网已过期，并以 1 结束。在窗口中，拖入 `.eh3d` 会打开其作业的锡膏层（顶面和底面从列表中选择），钢网可保存回项目；薄片表（`.csv`，拖入或用按钮打开）以列表方式提供薄片。当保存会移除项目或其分支的签名时，窗口会先询问，不同意则什么也不写。自在窗口中打开或保存之后被另一个程序保存过的工程不会被覆盖（在等待确认期间被保存也一样）：窗口会提示，并可选择重新读取工程（若作业中仍有同一层则使用该层）、以其他名称保存一个包含该钢网的副本，或关闭。命令 `project convert` 同样会检查：如果在生成钢网期间有其他程序保存了项目，则不会覆盖写入任何内容。
@@ -165,7 +165,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ## 🧪 测试
 
-测试套件有 380 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 385 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -214,6 +214,7 @@ EH3D-STENCILCAM/
 │   ├── estimate.rs                              作业预计时间和设置中快速移动速度的测试
 │   ├── lead_forms.rs                            按开口形状设置引入段和引出段及其设置的测试
 │   ├── layout.rs                                按形状缩小、分格、拼板、比较与帮助
+│   ├── panel_turn.rs                            拼板旋转、多边形连筋与窗口中的版面值
 │   ├── leads.rs                                 切割直线引入段和引出段以及设置文件的测试
 │   ├── reading.rs                               文件读取测试：大小限制、非 UTF-8 文本、按代码的提示
 │   ├── readme.rs                                运行 README 和 run 脚本所承诺内容的测试

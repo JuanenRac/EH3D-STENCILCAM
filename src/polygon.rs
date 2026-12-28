@@ -9,7 +9,7 @@
 //! (`polygon_openings`). The ring is shrunk by `shrink_percent` about the centre of its box, moved inwards by `reduction_mm` and by half the kerf, and the corners are kept sharp
 //! (the radius of the corners of the profile is not applied to a polygon).
 
-use crate::openings::{Limits, Opening, Ratios};
+use crate::openings::{narrow_webs, Form, Limits, NarrowWeb, Opening, Ratios};
 use crate::output::Path;
 use crate::profile::Profile;
 use eh3d_geometry::offset::{offset, stroke, OffsetOptions};
@@ -347,4 +347,161 @@ pub fn paste_ul(rings: &[Ring], thickness_mm: f64) -> f64 {
         .iter()
         .map(|r| area_and_perimeter(r).0 * thickness_mm)
         .sum()
+}
+
+/// The outline of an opening as the distance between outlines takes it: the points joined by segments and the radius round them.
+struct Outline {
+    points: Vec<Pt>,
+    radius: f64,
+    /// Whether the points close an area.
+    closed: bool,
+}
+
+fn outline_of(o: &Opening) -> Outline {
+    let line = |points: Vec<Pt>, radius: f64| Outline {
+        points,
+        radius,
+        closed: false,
+    };
+    match o.form {
+        Form::Round => line(vec![(o.x, o.y)], o.w / 2.0),
+        Form::Obround => {
+            let half = (o.w - o.h) / 2.0;
+            if half >= 0.0 {
+                line(vec![(o.x - half, o.y), (o.x + half, o.y)], o.h / 2.0)
+            } else {
+                line(vec![(o.x, o.y + half), (o.x, o.y - half)], o.w / 2.0)
+            }
+        }
+        Form::Rectangle | Form::Rounded { .. } => {
+            let (a, b) = (o.w / 2.0, o.h / 2.0);
+            Outline {
+                points: vec![
+                    (o.x - a, o.y - b),
+                    (o.x + a, o.y - b),
+                    (o.x + a, o.y + b),
+                    (o.x - a, o.y + b),
+                ],
+                radius: 0.0,
+                closed: true,
+            }
+        }
+    }
+}
+
+impl Outline {
+    fn segments(&self) -> impl Iterator<Item = (Pt, Pt)> + '_ {
+        let n = self.points.len();
+        let count = if self.closed || n == 1 { n } else { n - 1 };
+        (0..count).map(move |i| (self.points[i], self.points[(i + 1) % n]))
+    }
+
+    fn holds(&self, p: Pt) -> bool {
+        if !self.closed {
+            return false;
+        }
+        let mut odd = false;
+        for (a, b) in self.segments() {
+            if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+                odd = !odd;
+            }
+        }
+        odd
+    }
+}
+
+fn to_segment(p: Pt, (a, b): (Pt, Pt)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let length = dx * dx + dy * dy;
+    let t = if length > 0.0 {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+}
+
+fn crosses(s: (Pt, Pt), o: (Pt, Pt)) -> bool {
+    let side = |a: Pt, b: Pt, c: Pt| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+    side(o.0, o.1, s.0) * side(o.0, o.1, s.1) < 0.0
+        && side(s.0, s.1, o.0) * side(s.0, s.1, o.1) < 0.0
+}
+
+/// The least distance between two outlines; 0 or less when they touch or one is inside the other.
+fn outline_gap(a: &Outline, b: &Outline) -> f64 {
+    if a.holds(b.points[0]) || b.holds(a.points[0]) {
+        return 0.0;
+    }
+    let mut best = f64::INFINITY;
+    for s in a.segments() {
+        for o in b.segments() {
+            let d = if crosses(s, o) {
+                0.0
+            } else {
+                to_segment(s.0, o)
+                    .min(to_segment(s.1, o))
+                    .min(to_segment(o.0, s))
+                    .min(to_segment(o.1, s))
+            };
+            best = best.min(d);
+        }
+    }
+    best - a.radius - b.radius
+}
+
+/// [`narrow_webs`] with the polygons too: the web between a polygon and an opening or another polygon is the distance between their outlines. The number of a polygon comes after
+/// those of the openings, as in the list of the weak ones. The rings and the openings are the ones as they are cut.
+pub fn narrow_webs_with(openings: &[Opening], rings: &[Ring], min_web_mm: f64) -> Vec<NarrowWeb> {
+    let mut out = narrow_webs(openings, min_web_mm);
+    if rings.is_empty() || !(min_web_mm.is_finite() && min_web_mm > 0.0) {
+        return out;
+    }
+    let shapes: Vec<Outline> = openings
+        .iter()
+        .map(outline_of)
+        .chain(rings.iter().map(|r| Outline {
+            points: r.clone(),
+            radius: 0.0,
+            closed: true,
+        }))
+        .collect();
+    let boxes: Vec<(f64, f64, f64, f64)> = shapes
+        .iter()
+        .map(|s| {
+            let b = bounds(&s.points);
+            (
+                b.0 - s.radius,
+                b.1 - s.radius,
+                b.2 + s.radius,
+                b.3 + s.radius,
+            )
+        })
+        .collect();
+    let mut order: Vec<usize> = (0..shapes.len()).collect();
+    order.sort_by(|&a, &b| boxes[a].0.total_cmp(&boxes[b].0).then(a.cmp(&b)));
+    for (k, &i) in order.iter().enumerate() {
+        for &j in &order[k + 1..] {
+            if boxes[j].0 > boxes[i].2 + min_web_mm {
+                break;
+            }
+            let (first, second) = (i.min(j), i.max(j));
+            // two openings are measured above
+            if second < openings.len()
+                || boxes[j].1 > boxes[i].3 + min_web_mm
+                || boxes[i].1 > boxes[j].3 + min_web_mm
+            {
+                continue;
+            }
+            let web = outline_gap(&shapes[first], &shapes[second]);
+            if web < min_web_mm {
+                out.push(NarrowWeb {
+                    first: first + 1,
+                    second: second + 1,
+                    web_mm: web,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.first.cmp(&b.first).then(a.second.cmp(&b.second)));
+    out
 }
