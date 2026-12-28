@@ -625,7 +625,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             .iter()
             .map(|(i, m)| (shown.len() + i, m.clone())),
     );
-    let webs = narrow_webs_with(&shown, &polygons_shown, min_web);
+    let webs = eh3d_stencilcam::polygon::narrow_webs_with(&shown, &polygons_shown, min_web);
     if json && cmd != "check" {
         return Err("--json is an option of check".into());
     }
