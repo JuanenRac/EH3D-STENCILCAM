@@ -125,6 +125,8 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
 
 Die Bibliothek ist `eh3d_stencilcam` (`use eh3d_stencilcam::...`); die Kommandozeile ist `eh3d-stencilcam`. Die Befehle sind diese; jeder gibt sein Ergebnis auf der Standardausgabe aus und meldet einen Fehler auf der Fehlerausgabe mit einem Exit-Code ungleich null. Nichts geht über das Netzwerk, außer der Servermodus wird verlangt (siehe Konfiguration).
 
+Die einzige weitere Verbindung ist der Hinweis des Fensters auf neue Versionen (**Über neue Versionen informieren**, aus, bis Sie ihn einschalten): höchstens einmal am Tag fragt er bei GitHub nach der neuesten Veröffentlichung und prüft deren signierten Datensatz; er lädt und installiert nichts und sendet nichts über Sie oder Ihre Dateien.
+
 ```text
 eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
                 [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]

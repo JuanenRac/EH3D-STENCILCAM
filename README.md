@@ -125,6 +125,8 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 
 The library is `eh3d_stencilcam` (`use eh3d_stencilcam::...`); the command line is `eh3d-stencilcam`. The commands are these; each prints its result on the standard output and reports an error on the standard error with a non-zero exit code. Nothing goes over the network unless the server mode is asked for (see Configuration).
 
+The one other connection is the notice of a new version of the window (**Tell me about new versions**, off until you turn it on): at most once a day it asks GitHub for the latest release and checks its signed record; it downloads and installs nothing and sends nothing about you or your files.
+
 ```text
 eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
                 [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]

@@ -19,7 +19,7 @@ path = "src/main.rs"
 [features]
 default = []
 # the window (egui, with the icon of the program): `cargo run --release --features gui`
-gui = ["dep:eframe", "dep:png"]
+gui = ["dep:eframe", "dep:png", "dep:eh3d-update-notice"]
 
 [dependencies]
 # the scaffolds of a window and of the eight languages (EH3D-COMMON, built next to this repository)
@@ -34,6 +34,8 @@ eh3d-geometry = { version = ">=0.0.3", path = "../EH3D-CORE-LIBS/crates/eh3d-geo
 eh3d-serverclient = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/serverclient" }
 # the `.eh3d` project of the suite, one file with a branch for each program: this program writes only `stencilcam/`
 eh3d-project = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/project" }
+# the notice of a new version, only in the window and off until the person turns it on
+eh3d-update-notice = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/updatenotice", optional = true }
 
 # the window
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts"], optional = true }

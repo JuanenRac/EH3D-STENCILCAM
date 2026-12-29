@@ -125,6 +125,8 @@ EH3D-STENCILCAM は EH3D Fabrication Suite のプログラムの一つです。�
 
 ライブラリは `eh3d_stencilcam`（`use eh3d_stencilcam::...`）、コマンドラインは `eh3d-stencilcam` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。サーバーモードを指定しない限り、ネットワークは使いません（「設定」の項を参照）。
 
+それ以外の接続はウィンドウの新バージョン通知（**新しいバージョンを知らせる**、有効にするまで無効）だけです。多くても 1 日 1 回、GitHub に最新のリリースを問い合わせて署名付き記録を確認します。ダウンロードもインストールもせず、利用者やファイルに関する情報は送信しません。
+
 ```text
 eh3d-stencilcam convert LAYER.gtp|DRAWING.dxf OUT.nc|OUT.plt|OUT.dxf [--material mylar|kapton|steel] [--thickness MM] [--shrink PERCENT] [--radius MM]
                 [--kerf MM | --crib FILE.csv --crib-laser NAME] [--sheet-file SHEETS.csv --sheet NAME] [--feed 600] [--smax 1000] [--passes 1] [--laser-wait SECONDS] [--lead-in MM] [--lead-out MM]

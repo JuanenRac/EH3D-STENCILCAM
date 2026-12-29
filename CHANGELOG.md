@@ -4,8 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The build takes a sibling at a commit:** the workflows can check out a sibling repository by the 40 hexadecimal digits of a commit, not only by a tag or a branch.
+
 ### Added
 
+- **A notice of a new version in the window, off until you turn it on:** once a day at most it asks GitHub for the latest release and checks its signed record, and shows the version and the address of the releases; it downloads and installs nothing and sends nothing about you or your files. Not looked at on a screen.
 - **Boards turned within the panel:** `panel_turn_deg` (0, 90, 180 or 270, counterclockwise; `--panel-turn`) turns all the boards or every second column, row or board (`panel_turn_every`, `--panel-turn-every`), about the middle of the openings of the board or about `panel_turn_center_x_mm` and `panel_turn_center_y_mm` (`--panel-turn-center`). Off by default.
 - **The web between a polygon and another opening** is measured between their outlines and warned about with `min_web_mm` like the web between two openings. It only warns: what is cut does not change.
 - **The values of the layout in the window:** the extra reductions, the panes, the panel and the turn of its boards are fields under one heading, read and checked as the settings file reads them.
