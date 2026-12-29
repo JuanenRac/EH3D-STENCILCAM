@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **The shared libraries are pinned again:** the workflows build against EH3D-CORE-LIBS v0.2.4 and against EH3D-COMMON at one commit of its main branch (`bff3e58`, past v0.5.5, because the notice of a new version is in no released tag yet), and the check of the third-party notices uses the tool of that same commit.
 - **The build takes a sibling at a commit:** the workflows can check out a sibling repository by the 40 hexadecimal digits of a commit, not only by a tag or a branch.
 
 ### Added
