@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The build takes a sibling at a commit:** the workflows can check out a sibling repository by the 40 hexadecimal digits of a commit, not only by a tag or a branch.
+
 ### Added
 
 - **A notice of a new version in the window, off until you turn it on:** once a day at most it asks GitHub for the latest release and checks its signed record, and shows the version and the address of the releases; it downloads and installs nothing and sends nothing about you or your files. Not looked at on a screen.

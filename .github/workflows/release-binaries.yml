@@ -130,8 +130,14 @@ jobs:
                       continue
                   seen.add(dep)
                   ref = refs.get(dep)
-                  command = ["git", "-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1"] + (["--branch", ref] if ref else [])
-                  run_git(command + [f"https://github.com/{owner}/{dep}.git", dep])
+                  url = f"https://github.com/{owner}/{dep}.git"
+                  if ref and len(ref) == 40 and all(c in "0123456789abcdef" for c in ref):
+                      run_git(["git", "init", "-q", dep])
+                      run_git(["git", "-C", dep, "fetch", "-q", "--depth", "1", url, ref])
+                      run_git(["git", "-C", dep, "checkout", "-q", "FETCH_HEAD"])
+                  else:
+                      command = ["git", "-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1"] + (["--branch", ref] if ref else [])
+                      run_git(command + [url, dep])
                   print(f"{dep} at {ref or 'main'}")
                   pending.append(dep)
           PY
