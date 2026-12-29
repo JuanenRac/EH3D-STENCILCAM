@@ -797,7 +797,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-geometry"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-excellon",
  "eh3d-parser-gerber",
@@ -831,25 +831,25 @@ version = "0.0.1"
 
 [[package]]
 name = "eh3d-parser-common"
-version = "0.2.3"
+version = "0.2.4"
 
 [[package]]
 name = "eh3d-parser-excellon"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-common",
 ]
 
 [[package]]
 name = "eh3d-parser-gcode"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-common",
 ]
 
 [[package]]
 name = "eh3d-parser-gerber"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-common",
 ]
