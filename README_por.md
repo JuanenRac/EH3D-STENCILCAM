@@ -207,6 +207,7 @@ EH3D-STENCILCAM/
 │   ├── output.rs                                uma parte da lógica
 │   ├── polygon.rs                               aberturas que seguem um polígono ou uma pista em ângulo
 │   ├── profile.rs                               uma parte da lógica
+│   ├── reasons.rs                               os motivos de uma recusa no idioma da janela
 │   ├── server.rs                                o modo servidor: o resultado do programa guardado no servidor EH3D como artefacto
 │   ├── sim.rs                                   um laser e uma ligação simulados: linhas perdidas, reenvios, paragem segura e retoma
 │   ├── unite.rs                                 une as formas de um flash de macro num só pad

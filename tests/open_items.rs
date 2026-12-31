@@ -104,6 +104,51 @@ fn openings_that_barely_open_their_pads_are_found() {
 }
 
 #[test]
+fn a_drawing_past_the_limit_of_entities_is_refused_before_the_rest_is_read() {
+    let mut text = String::from("0\nSECTION\n2\nENTITIES\n");
+    for _ in 0..eh3d_stencilcam::dxf_in::MAX_ENTITIES + 2 {
+        text.push_str("0\nLINE\n");
+    }
+    // what follows is not even read: it would be an error of its own
+    text.push_str("not a code\n0\n");
+    let why = from_dxf(&text).unwrap_err();
+    assert!(why.contains("more than 200000 entities"), "{why}");
+}
+
+#[test]
+fn a_clear_shape_that_could_not_be_cut_out_is_not_written_with_force_either() {
+    let dir = tempfile::tempdir().unwrap();
+    let layer = dir.path().join("paste.gtp");
+    std::fs::write(
+        &layer,
+        "%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,4.0X4.0*%\n%ADD11R,1.0X6.0*%\nD10*\nX50000Y50000D03*\n%LPC*%\nD11*\nX50000Y50000D03*\nM02*\n",
+    )
+    .unwrap();
+    let cfg = dir.path().join("stencil.cfg");
+    std::fs::write(&cfg, "compose_max_cuts = 0\n").unwrap();
+    let out = dir.path().join("paste.nc");
+    let run = Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+        .arg("convert")
+        .arg(&layer)
+        .arg(&out)
+        .arg("--config")
+        .arg(&cfg)
+        .arg("--force")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&run.stderr).into_owned();
+    assert_eq!(run.status.code(), Some(1), "{said}");
+    assert!(said.contains("not lifted by --force"), "{said}");
+    assert!(!out.exists());
+    let mut w = eh3d_stencilcam::window::Window::new(eh3d_stencilcam::lang::Lang::En);
+    assert!(w.load_config(&cfg), "{:?}", w.status);
+    w.set_force(true);
+    assert!(w.open(&layer), "{:?}", w.status);
+    assert!(!w.export(&out), "{:?}", w.status);
+    assert!(!out.exists());
+}
+
+#[test]
 fn a_clear_shape_that_was_not_cut_out_is_told_apart_from_other_notes() {
     assert!(cut_larger(&["clear polarity is drawn as dark".to_string()]));
     assert!(!cut_larger(&[

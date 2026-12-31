@@ -70,19 +70,9 @@ pub fn from_dxf(text: &str) -> Result<(Vec<Opening>, Vec<String>), String> {
 /// The openings of a drawing, its polygons and what could not become an opening. With `polygon_openings` a closed polyline of three corners or more that is not a rectangle along the
 /// axes (and has no arc) is a polygon, a ring that is counterclockwise with its first corner not repeated; without it such a polyline is a note, as it is in [`from_dxf`].
 pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, String> {
+    // read pair by pair: a drawing past the limit of entities is refused without reading the rest of it
     let mut lines = text.lines();
-    let mut pairs: Vec<(i64, String)> = Vec::new();
-    while let Some(code) = lines.next() {
-        let Some(value) = lines.next() else { break };
-        let code = code
-            .trim()
-            .parse::<i64>()
-            .map_err(|_| format!("'{}' is not a group code of a DXF file", code.trim()))?;
-        pairs.push((code, value.trim().to_string()));
-    }
-    if pairs.is_empty() {
-        return Err(String::from("the drawing is empty"));
-    }
+    let mut read_any = false;
     let number = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite());
     let mut unit = 1.0;
     let mut entities: Vec<Entity> = Vec::new();
@@ -91,7 +81,15 @@ pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, Strin
     let mut pending_unit = false;
     let mut unit_note: Option<String> = None;
     let mut vertex: Option<(f64, f64, f64)> = None;
-    for (code, value) in &pairs {
+    while let Some(code) = lines.next() {
+        let Some(value) = lines.next() else { break };
+        let code = code
+            .trim()
+            .parse::<i64>()
+            .map_err(|_| format!("'{}' is not a group code of a DXF file", code.trim()))?;
+        read_any = true;
+        let value = value.trim().to_string();
+        let (code, value) = (&code, &value);
         if *code == 0 {
             if let Some(v) = vertex.take() {
                 if let Some(e) = current.as_mut() {
@@ -169,6 +167,9 @@ pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, Strin
             }
             _ => {}
         }
+    }
+    if !read_any {
+        return Err(String::from("the drawing is empty"));
     }
     if let Some(v) = vertex.take() {
         if let Some(e) = current.as_mut() {

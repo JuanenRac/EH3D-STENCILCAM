@@ -25,6 +25,7 @@ use crate::output::{
 };
 use crate::polygon::{self, Ring};
 use crate::profile::{Material, Profile};
+use crate::reasons;
 use crate::viewport::Viewport;
 use eh3d_parser_gcode::emit::{header, sha256_hex, Header};
 use eh3d_project::manufacturing::{self as suite, JobFile};
@@ -288,16 +289,17 @@ impl Status {
             }
             Status::Exported { file } => fill(Msg::Exported.tr(lang), &[file.as_str()]),
             Status::NoLayer => Msg::NoLayer.tr(lang).to_string(),
-            Status::Failed(why) => fill(Msg::Failed.tr(lang), &[why.as_str()]),
+            Status::Failed(why) => fill(Msg::Failed.tr(lang), &[reasons::say(why, lang).as_str()]),
             Status::Incomplete(n) => fill(Msg::Incomplete.tr(lang), &[n.to_string().as_str()]),
             Status::Doubtful => Msg::DoubtfulBlocked.tr(lang).to_string(),
             Status::NotPaste(function) => fill(Msg::NotPasteBlocked.tr(lang), &[function.as_str()]),
             Status::Enclosed(n) => fill(Msg::EnclosedBlocked.tr(lang), &[n.to_string().as_str()]),
             Status::FileNotOurs { file } => fill(Msg::FileNotOurs.tr(lang), &[file.as_str()]),
             Status::Weak(n) => fill(Msg::Weak.tr(lang), &[n.to_string().as_str()]),
-            Status::BadValue { label, why } => {
-                fill(Msg::BadValue.tr(lang), &[label.tr(lang), why.as_str()])
-            }
+            Status::BadValue { label, why } => fill(
+                Msg::BadValue.tr(lang),
+                &[label.tr(lang), reasons::say(why, lang).as_str()],
+            ),
             Status::SameFile => Msg::SameFile.tr(lang).to_string(),
             Status::OutsideBed {
                 x,
@@ -476,6 +478,13 @@ pub struct Window {
     pub estimate: Option<String>,
     /// The settings file and the tables that were read: none of them may be written over.
     read_files: Vec<PathBuf>,
+}
+
+impl Drop for Window {
+    /// The program is closed while the question about a copy waits: the copy was never agreed to, so it is not left behind.
+    fn drop(&mut self) {
+        self.undo_copy();
+    }
 }
 
 impl Window {

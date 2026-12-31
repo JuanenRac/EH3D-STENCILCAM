@@ -360,6 +360,13 @@ fn the_window_says_when_keeping_a_stencil_removed_the_signature_of_the_project()
     w.cancel_save();
     assert!(!copy.exists());
     assert_eq!(w.project.as_deref(), Some(path.as_path()));
+    // closing the program with the question open leaves no copy either
+    let mut closed = Window::new(Lang::En);
+    assert!(closed.open(&path), "{:?}", closed.status);
+    assert!(closed.save_project_as(&copy), "{:?}", closed.status);
+    assert!(closed.pending.is_some() && copy.exists());
+    drop(closed);
+    assert!(!copy.exists());
     // not agreeing leaves the project as it was, and agreeing afterwards does nothing
     assert!(!w.save_project());
     w.cancel_save();

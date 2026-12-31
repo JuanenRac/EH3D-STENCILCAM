@@ -207,6 +207,7 @@ EH3D-STENCILCAM/
 │   ├── output.rs                                逻辑的一部分
 │   ├── polygon.rs                               沿多边形或斜向走线的开口
 │   ├── profile.rs                               逻辑的一部分
+│   ├── reasons.rs                               以窗口语言说明拒绝原因
 │   ├── server.rs                                服务器模式：把程序的结果作为产物保存到 EH3D 服务器
 │   ├── sim.rs                                   模拟激光器与链路：丢行、重发、安全停止和续传
 │   ├── unite.rs                                 把宏的一次闪光中的图形合并为一个焊盘

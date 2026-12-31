@@ -88,6 +88,18 @@ fn a_language_that_is_not_one_of_the_eight_is_refused_with_its_line() {
 }
 
 #[test]
+fn the_reason_a_settings_file_is_refused_is_said_in_the_language_of_the_window() {
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = file(dir.path(), "stencil.cfg", "smax = 1.5\n");
+    let mut w = Window::new(Lang::Es);
+    assert!(!w.load_config(&cfg));
+    let said = w.status.text(Lang::Es);
+    assert!(said.contains("debe ser un número entero"), "{said}");
+    assert!(said.contains("stencil.cfg: línea 1:"), "{said}");
+    assert!(w.status.text(Lang::En).contains("must be a whole number"));
+}
+
+#[test]
 fn the_window_writes_what_the_command_writes_with_the_same_settings_file() {
     let dir = tempfile::tempdir().unwrap();
     let cfg = file(dir.path(), "stencil.cfg", EVERY_VALUE);

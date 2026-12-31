@@ -26,6 +26,10 @@ All notable changes to this project are documented here.
 - **A clear shape that could not be cut out** is no longer written by `--force` or "write anyway".
 - **The window names the parts of the layer that were left out**, does not keep the drawing of the previous layer, says how many dropped files it did not open and gives its own reasons for a bad value in the eight languages.
 - **What the server kept is compared** with what was sent.
+- **The reasons of a refused settings file, table of sheets or parameter** are said in the language of the window; what comes from the system or the Gerber reader stays as it came.
+- **A copy made with "save under another name"** is removed too when the program is closed with the question about the signature open.
+- **A drawing with too many entities** is refused as soon as the limit is passed, without reading the rest of it.
+- **A change of only the READMEs or `docs/`** is tested by the build.
 
 ## [0.2.7] - Leads inside the openings and safer outputs
 

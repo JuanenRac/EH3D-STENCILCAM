@@ -251,6 +251,19 @@
           }
         },
         {
+          "name": "reasons.rs",
+          "desc": {
+            "en": "the reasons of a refusal in the language of the window",
+            "es": "los motivos de una negativa en el idioma de la ventana",
+            "de": "die Gründe einer Ablehnung in der Sprache des Fensters",
+            "fr": "les motifs d'un refus dans la langue de la fenêtre",
+            "it": "i motivi di un rifiuto nella lingua della finestra",
+            "ja": "拒否の理由をウィンドウの言語で表示する",
+            "zh": "以窗口语言说明拒绝原因",
+            "pt": "os motivos de uma recusa no idioma da janela"
+          }
+        },
+        {
           "name": "server.rs",
           "desc": {
             "en": "the server mode: the result of the program kept on the EH3D server as an artifact",

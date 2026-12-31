@@ -237,6 +237,27 @@ fn the_readmes_link_the_scope_and_the_status() {
 }
 
 #[test]
+fn a_change_of_the_documents_is_tested_and_their_versions_are_those_built_against() {
+    let workflow = lf(&read(".github/workflows/rust.yml"));
+    let triggers = workflow.split("\npermissions:").next().unwrap();
+    for checked in ["\"docs/**\"", "\"**.md\""] {
+        assert!(!triggers.contains(checked), "rust.yml skips {checked}");
+    }
+    let refs = workflow
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("SIBLING_REFS: \""))
+        .expect("the workflow names the versions of the sibling repositories");
+    let status = read("docs/STATUS.md");
+    for pin in refs.trim_end_matches('"').split_whitespace() {
+        let (name, tag) = pin.split_once('=').unwrap();
+        assert!(
+            status.contains(&format!("{name} at the tag {tag}")),
+            "docs/STATUS.md does not name {name} at {tag}"
+        );
+    }
+}
+
+#[test]
 fn the_documents_are_public_without_a_date_or_a_private_reference() {
     // the words are built here so that this file does not hold them itself
     let forbidden = [
