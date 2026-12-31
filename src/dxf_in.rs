@@ -163,7 +163,8 @@ pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, Strin
             }
             ("LWPOLYLINE", 42) => {
                 if let Some(v) = vertex.as_mut() {
-                    v.2 = number(value).unwrap_or(0.0);
+                    // a bulge that cannot be read is not a straight side
+                    v.2 = number(value).unwrap_or(f64::NAN);
                 }
             }
             _ => {}
@@ -180,7 +181,7 @@ pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, Strin
     let (mut openings, mut notes) = (Vec::new(), Vec::new());
     let mut rings: Vec<crate::polygon::Ring> = Vec::new();
     notes.extend(unit_note);
-    let mut skipped: Vec<String> = Vec::new();
+    let mut skipped: Vec<Skipped> = Vec::new();
     for e in &entities {
         match e.kind.as_str() {
             "CIRCLE" if e.radius > 0.0 && (e.x.is_nan() || e.y.is_nan()) => note_once(
@@ -219,6 +220,12 @@ pub fn from_dxf_rules(text: &str, polygon_openings: bool) -> Result<Drawn, Strin
             ),
         }
     }
+    // how many entities each note stands for, so that a hundred arcs do not read as one
+    for s in &skipped {
+        if s.count > 1 {
+            notes[s.note] = format!("{} ({} entities)", notes[s.note], s.count);
+        }
+    }
     // a size or a place so big that it overflows is not an opening
     let before = openings.len();
     openings.retain(|o| {
@@ -249,6 +256,11 @@ fn polygon_of(e: &Entity, unit: f64) -> Result<crate::polygon::Ring, String> {
             "a polyline that is not closed is not an opening",
         ));
     }
+    if e.vertices.iter().any(|v| v.2.is_nan()) {
+        return Err(String::from(
+            "a polyline with a bulge that is not a number is not an opening",
+        ));
+    }
     if e.vertices.iter().any(|v| v.2 != 0.0) {
         return Err(String::from(
             "a polyline with an arc (a bulge) is not an opening: only straight sides are cut as a polygon",
@@ -271,11 +283,25 @@ fn polygon_of(e: &Entity, unit: f64) -> Result<crate::polygon::Ring, String> {
         .map_err(|why| format!("a polyline cannot be a polygon opening: {why}"))
 }
 
-fn note_once(seen: &mut Vec<String>, notes: &mut Vec<String>, kind: &str, why: &str) {
-    if !seen.iter().any(|k| k == kind) {
-        seen.push(kind.to_string());
-        notes.push(format!("dxf {kind}: {why}"));
+/// The entities left out for one reason: the place of their note and how many they are.
+struct Skipped {
+    text: String,
+    note: usize,
+    count: usize,
+}
+
+fn note_once(seen: &mut Vec<Skipped>, notes: &mut Vec<String>, kind: &str, why: &str) {
+    let text = format!("dxf {kind}: {why}");
+    if let Some(s) = seen.iter_mut().find(|s| s.text == text) {
+        s.count += 1;
+        return;
     }
+    seen.push(Skipped {
+        text: text.clone(),
+        note: notes.len(),
+        count: 1,
+    });
+    notes.push(text);
 }
 
 fn rectangle(e: &Entity, unit: f64) -> Option<Opening> {

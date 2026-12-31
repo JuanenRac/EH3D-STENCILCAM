@@ -157,10 +157,10 @@ fn the_feed_of_the_gcode_must_be_more_than_zero_and_at_most_thirty_thousand() {
 #[test]
 fn the_gcode_travels_with_the_laser_off_cuts_each_path_and_ends_the_program() {
     let g = gcode(&[square(0.0, 0.0, 1.0), square(5.0, 5.0, 1.0)], 300.0, 800).unwrap();
-    assert!(g.starts_with("G21\nG90\nF300\n"), "{g}");
+    assert!(g.starts_with("G21\nG90\nF300\nM5\n"), "{g}");
     assert!(g.trim_end().ends_with("M2"));
     assert_eq!(g.matches("M3 S800").count(), 2);
-    assert_eq!(g.matches("M5").count(), 2);
+    assert_eq!(g.matches("M5").count(), 3);
     // the laser is on only between M3 and M5, and a rapid travel is never made with it on
     let mut on = false;
     for line in g.lines() {
@@ -178,7 +178,7 @@ fn the_gcode_travels_with_the_laser_off_cuts_each_path_and_ends_the_program() {
 #[test]
 fn a_program_with_no_cut_is_only_its_header_and_its_end() {
     let g = gcode(&[], 300.0, 800).unwrap();
-    assert_eq!(g, "G21\nG90\nF300\nM2\n");
+    assert_eq!(g, "G21\nG90\nF300\nM5\nM2\n");
     assert_eq!(hpgl(&[]), "IN;SP1;\nPU0,0;SP0;\n");
 }
 

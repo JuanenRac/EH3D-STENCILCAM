@@ -11,6 +11,7 @@
 //! `server_address`, `server_token`, `server_machine`, `server_timeout_s` (1 to 120, 15), `server_retries` (0 to 5, 2), `server_mdns` (`off`) and
 //! `server_max_answer_mib` (1 to 256, 8). The token is write-only: it is never printed.
 
+use eh3d_parser_gcode::emit::sha256_hex;
 use eh3d_serverclient as sc;
 use sc::json::{quote, Json};
 use sc::{Client, ClientError, Lang, Settings};
@@ -247,11 +248,24 @@ pub fn send_artifact(
             .map(str::to_string)
             .ok_or_else(|| format!("the answer of the server has no {k}"))
     };
-    Ok(Sent {
+    let sent = Sent {
         artifact_id: text("artifact_id")?,
         blob_sha256: text("blob_sha256")?,
-        size: json.get("size").and_then(Json::as_u64).unwrap_or(0),
-    })
+        size: json
+            .get("size")
+            .and_then(Json::as_u64)
+            .unwrap_or(data.len() as u64),
+    };
+    let ours = sha256_hex(data);
+    if !sent.blob_sha256.eq_ignore_ascii_case(&ours) || sent.size != data.len() as u64 {
+        return Err(format!(
+            "{name}: the server kept something else than what was sent ({} bytes, sha256 {}; sent {} bytes, sha256 {ours})",
+            sent.size,
+            sent.blob_sha256,
+            data.len()
+        ));
+    }
+    Ok(sent)
 }
 
 /// The line the command prints after a file was kept.
@@ -293,7 +307,10 @@ mod tests {
             }
             Ok(Reply {
                 status: 201,
-                body: "{\"artifact_id\":\"a-1\",\"blob_sha256\":\"ab12\",\"size\":5}".into(),
+                body: format!(
+                    "{{\"artifact_id\":\"a-1\",\"blob_sha256\":\"{}\",\"size\":6}}",
+                    sha256_hex(b"G0 X1\n")
+                ),
             })
         }
     }
@@ -368,7 +385,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(sent.artifact_id, "a-1");
-        assert_eq!(sent.size, 5);
+        assert_eq!(sent.size, 6);
         assert!(sent_line("board.nc", &sent).contains("a-1"));
         let seen = fake.seen.lock().unwrap();
         assert_eq!(seen.len(), 1);
@@ -396,6 +413,14 @@ mod tests {
             params.get("note").and_then(Json::as_str),
             Some("a \"quoted\" word")
         );
+    }
+
+    #[test]
+    fn an_answer_about_other_bytes_is_an_error() {
+        let fake = Fake::default();
+        let mut c = Client::new(settings("program-token"), Box::new(fake));
+        let e = send_artifact(&mut c, "a.nc", "text/x-gcode", b"G0", &[], Lang::En).unwrap_err();
+        assert!(e.contains("something else"), "{e}");
     }
 
     #[test]
@@ -512,7 +537,10 @@ mod tests {
         let (address, handle) = local_server(
             1,
             "201 Created",
-            "{\"artifact_id\":\"a-9\",\"blob_sha256\":\"ff\",\"size\":3}",
+            &format!(
+                "{{\"artifact_id\":\"a-9\",\"blob_sha256\":\"{}\",\"size\":3}}",
+                sha256_hex(b"G0\n")
+            ),
         );
         let text = format!(
             "server_address = {address}\nserver_token = program-token\nserver_retries = 0\n"

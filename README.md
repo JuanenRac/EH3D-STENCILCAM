@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 393 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-stencilcam`) with 403 tests that run on a computer: turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL. It has a window (built with `--features gui`) that opens a paste layer and draws the pads and the cutting paths, and the window has been seen on a screen; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.7` |
 | Maturity | Functional |
-| Tests | 393 |
+| Tests | 403 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -52,7 +52,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | turns the pads of a paste layer into stencil openings (shrunk, rounded, compensated for the laser kerf and checked for paste release) and writes them as G-code or HP-GL; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-stencilcam` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 393 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
+| Tests | 🟡 | 403 tests pass (`cargo test`), with normal cases, edge cases and damaged input, and a simulated laser with a link that loses and damages lines by chance (with a seed), resends, safe stop and resume. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): open or drop a paste layer, choose the material, edit the parameters, see the pads and the cutting paths (the openings that will not release the paste in red), zoom and pan, export; its logic is tested, but it has not been looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -110,7 +110,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 * **The sheet from the tool crib:** `--sheet-file SHEETS.csv --sheet NAME` (or `sheet_file` and `sheet_name` in `stencil.cfg`) takes a sheet from the table of sheets that the tool crib exports (`export-sheets-csv`): its thickness, its reduction of every opening on each side, its kerf (a kerf of 0 takes the beam width of the laser of `--crib`) and its ratio limits replace those of the material. The columns are found by their names, the file is read with a size limit (1 MiB) and a row limit, every fault names its row, and the command line wins over the sheet and the sheet over the settings file. No figure is a default of this program: a limit of 0 gives none. The window shows the sheet that was chosen.
 * **A drawing as output:** `convert LAYER OUT.dxf` writes the openings as the stencil has them, circles and rectangles in millimetres, so that the same program reads them back; an obround opening is refused unless `--force` leaves it out, and a file that exists is never replaced unless `--overwrite` is given (`--create`, the default, refuses it). A pad with round corners cannot be drawn either and is treated like an obround one. The polygons (`polygon_openings`) are written after them as closed polylines of their corners, and a drawing that holds such a polyline is read back as a polygon.
 * **The window reads `stencil.cfg`, warns of narrow webs and draws:** it reads the settings file as `--config` does (the button *Settings file...*, a `.cfg` file dropped on it or `gui --config FILE`), with the same ranges and refusals, the sheet it names and the estimated time; it shows the pairs of openings whose web is narrower than `min_web_mm`; and a name that ends in `.dxf` gets the drawing that `convert` writes, never over a file that exists.
-* **Reductions, panes, panel and comparison:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) take more or less from each side of the openings of one form; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) split a large rectangle into panes so that a thermal pad is not one hole; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) repeat the board. All are off by default, go in `stencil.cfg` and are followed by the window too. `compare LAYER.gtp STENCIL.dxf` says which pads have no opening, which openings are on no pad or past their pad (`compare_tolerance_mm`, `--tolerance`) and how much of the area of the pads is open. Tested on a computer only: no paste has been printed. The boards of a panel can be turned: `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every`: all, columns, rows, checker) and `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). The window has a field for each of these values, and the narrow web check covers polygons too.
+* **Reductions, panes, panel and comparison:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) take more or less from each side of the openings of one form; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) split a large rectangle into panes so that a thermal pad is not one hole; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) repeat the board. All are off by default, go in `stencil.cfg` and are followed by the window too. `compare LAYER.gtp STENCIL.dxf` says which pads have no opening, which openings are on no pad or past their pad (`compare_tolerance_mm`, `--tolerance`) and how much of the area of the pads is open. Tested on a computer only: no paste has been printed. The boards of a panel can be turned: `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every`: all, columns, rows, checker) and `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). The window has a field for each of these values, and the narrow web check covers polygons too. `compare` also ends with 1 when a pad is less open than `compare_min_open_percent` (40 by default, 0 for no minimum). The output of `convert` is chosen by its ending: `.nc`, `.ngc`, `.gcode`, `.gc`, `.tap`, `.cnc`, `.txt` or none for G-code, `.plt`, `.hpgl`, `.hp` or `.hgl` for a plot and `.dxf` for a drawing; any other ending is refused.
 
 ## 🔒 Security & Safety
 
@@ -168,7 +168,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 393 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 403 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -176,7 +176,7 @@ The version lives in `Cargo.toml` and in `eh3d.project.json`; each version has i
 
 ### Downloads
 
-Each release has the program with its window for Windows (64 and 32 bits), Linux (64 bits) and macOS (Apple silicon and Intel), as `<name>-<version>-<system>.zip` (Windows) or `.tar.gz` with the program, the licence, the readme, the icon and the examples. The files are built by GitHub Actions, listed with their SHA-256 in `eh3d-release.json` and signed with the EH3D key. To check a download, compare its hash with the `.sha256` file next to it (`sha256sum -c`) and check its signature with the `.sig` file next to it (`ssh-keygen -Y verify`). Each release also has a `SHA256SUMS` file with the SHA-256 of all its files (`sha256sum -c --ignore-missing SHA256SUMS`); releases published before this file was added do not have it.
+Each release has the program with its window for Windows (64 and 32 bits) and Linux (64 bits), as `<name>-<version>-<system>.zip` (Windows) or `.tar.gz` with the program, the licence, the readme, the icon and the examples. The files are built by GitHub Actions, listed with their SHA-256 in `eh3d-release.json` and signed with the EH3D key. To check a download, compare its hash with the `.sha256` file next to it (`sha256sum -c`) and check its signature with the `.sig` file next to it (`ssh-keygen -Y verify`). Each release also has a `SHA256SUMS` file with the SHA-256 of all its files (`sha256sum -c --ignore-missing SHA256SUMS`); releases published before this file was added do not have it.
 
 ## 📂 Repository Structure
 
@@ -240,6 +240,7 @@ EH3D-STENCILCAM/
 │   ├── placement.rs                             tests of `--origin` and `--bed`: where the stencil goes on the sheet
 │   ├── polygon.rs                               tests of the openings that follow a polygon or a track at an angle
 │   ├── private_corpus.rs                        tests of the readers against a private collection of sample files named by EH3D_CORPUS
+│   ├── open_items.rs                            tests of refused outputs and values, counted notes, obround paste and barely open pads
 │   ├── webs.rs                                  tests of the webs between openings, repeated openings, the paste held and `check --json`
 │   └── window_program.rs                        tests that the window writes the same program as `convert` with the same values
 ├── examples/
@@ -276,7 +277,7 @@ EH3D-STENCILCAM/
 
 * The window has not been looked at on a screen yet, and it does not show the ratios of each opening: `check` does.
 * It has not been tried on a machine nor with a collection of real files, and it has had no independent review.
-* A pad with a hole is not turned into an opening (a note says why), a polygon is cut with sharp corners and the web between it and another opening is not measured, the profiles of the materials are starting points, and there is no step-by-step multi-pass cutting for a steel sheet.
+* A pad with a hole is not turned into an opening (a note says why), a polygon is cut with sharp corners (its web to other openings is measured), the profiles of the materials are starting points, and there is no step-by-step multi-pass cutting for a steel sheet.
 
 **Next**
 

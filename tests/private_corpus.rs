@@ -36,6 +36,11 @@ fn run(test: &str, files: &[PathBuf], read: impl Fn(&[u8]) -> bool + std::panic:
         }
     }
     require_samples(test, done, unreadable);
+    // a reader that refuses everything has read nothing
+    assert!(
+        done == 0 || refused < done,
+        "all of the {done} samples were refused"
+    );
     assert!(
         panics.is_empty(),
         "{} of {done} samples made the reader panic ({refused} refused): {}",

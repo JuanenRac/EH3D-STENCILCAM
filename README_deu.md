@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-stencilcam`) mit 393 Tests, die auf einem Computer laufen: wandelt die Pads einer Pastenlage in Schablonenöffnungen um (verkleinert, gerundet, um die Laserschnittbreite kompensiert und auf Pastenablösung geprüft) und schreibt sie als G-Code oder HP-GL. Es hat ein Fenster (Build mit `--features gui`), das eine Pastenebene öffnet und die Pads und die Schneidbahnen zeichnet, das aber noch auf keinem Bildschirm angesehen wurde; es wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
+**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-stencilcam`) mit 403 Tests, die auf einem Computer laufen: wandelt die Pads einer Pastenlage in Schablonenöffnungen um (verkleinert, gerundet, um die Laserschnittbreite kompensiert und auf Pastenablösung geprüft) und schreibt sie als G-Code oder HP-GL. Es hat ein Fenster (Build mit `--features gui`), das eine Pastenebene öffnet und die Pads und die Schneidbahnen zeichnet, und das Fenster wurde auf einem Bildschirm angesehen; es wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.7` |
 | Reifegrad | Funktionsfähig |
-| Tests | 393 |
+| Tests | 403 |
 | Technologie-Stack | Rust |
 | Auf echter Hardware | Nicht erprobt: nichts davon lief an einer Maschine |
 
@@ -52,7 +52,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 |---|---|---|
 | Kern | 🟡 | wandelt die Pads einer Pastenlage in Schablonenöffnungen um (verkleinert, gerundet, um die Laserschnittbreite kompensiert und auf Pastenablösung geprüft) und schreibt sie als G-Code oder HP-GL; am Computer mit normalen und beschädigten Eingaben getestet, nicht mit einer Sammlung echter Dateien. |
 | Kommandozeile | 🟡 | `eh3d-stencilcam` führt dieselben Funktionen wie die Bibliothek aus und gibt das Ergebnis aus; jeder Fehler kommt als Meldung mit einem Exit-Code ungleich null zurück. |
-| Tests | 🟡 | 393 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben sowie einem simulierten Laser mit einer Verbindung, die Zeilen zufällig (mit Startwert) verliert und beschädigt, Wiederholung, sicherem Halt und Fortsetzung. |
+| Tests | 🟡 | 403 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben sowie einem simulierten Laser mit einer Verbindung, die Zeilen zufällig (mit Startwert) verliert und beschädigt, Wiederholung, sicherem Halt und Fortsetzung. |
 | Sicherheit | 🟡 | Reines sicheres Rust (`forbid(unsafe_code)`): nichts gerät bei den übergebenen Dateien in Panik und ein schlechter Wert ist ein Fehler mit Begründung; keine unabhängige Prüfung. |
 | Fenster | 🟠 | Geschrieben (egui, `--features gui`): Pastenebene öffnen oder hineinziehen, Material wählen, Parameter ändern, die Pads und die Schneidbahnen sehen (die Öffnungen, bei denen die Paste hängen bleibt, in Rot), Zoom und Verschieben, exportieren; die Logik ist getestet, aber noch nicht auf einem Bildschirm angesehen. |
 | Echte Hardware | 🔴 | Nicht erprobt: nichts davon wurde an einer Maschine ausgeführt. |
@@ -110,7 +110,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
 * **Die Folie aus dem Werkzeuglager:** `--sheet-file FOLIEN.csv --sheet NAME` (oder `sheet_file` und `sheet_name` in `stencil.cfg`) nimmt eine Folie aus der Folientabelle, die das Werkzeuglager exportiert (`export-sheets-csv`): ihre Dicke, ihre Verkleinerung jeder Öffnung je Seite, ihre Schnittfuge (eine Schnittfuge von 0 nimmt die Strahlbreite des Lasers von `--crib`) und ihre Verhältnisgrenzen ersetzen die des Materials. Die Spalten werden an ihren Namen gefunden, die Datei wird mit einer Größen- (1 MiB) und einer Zeilengrenze gelesen, jeder Fehler nennt seine Zeile, und die Kommandozeile geht vor der Folie, die Folie vor der Einstellungsdatei. Keine Zahl ist ein Standardwert dieses Programms: eine Grenze von 0 gibt keine. Das Fenster zeigt die gewählte Folie.
 * **Eine Zeichnung als Ausgabe:** `convert EBENE AUS.dxf` schreibt die Öffnungen, wie die Schablone sie hat, Kreise und Rechtecke in Millimetern, sodass dasselbe Programm sie wieder einliest; ein Langloch wird abgelehnt, außer `--force` lässt es weg, und eine vorhandene Datei wird nie ersetzt, außer mit `--overwrite` (`--create`, der Standard, lehnt sie ab). Ein Pad mit runden Ecken lässt sich ebenfalls nicht zeichnen und wird wie ein Langloch behandelt. Die Polygone (`polygon_openings`) werden danach als geschlossene Polylinien ihrer Ecken geschrieben, und eine Zeichnung mit einer solchen Polylinie wird wieder als Polygon gelesen.
 * **Das Fenster liest `stencil.cfg`, warnt vor schmalen Stegen und zeichnet:** es liest die Einstellungsdatei wie `--config` (die Schaltfläche *Einstellungsdatei...*, eine darauf gezogene `.cfg`-Datei oder `gui --config DATEI`), mit denselben Bereichen und Ablehnungen, der darin genannten Folie und der geschätzten Zeit; es zeigt die Öffnungspaare, deren Steg schmaler als `min_web_mm` ist; und ein Name auf `.dxf` erhält die Zeichnung, die `convert` schreibt, nie über eine vorhandene Datei.
-* **Reduktionen, Felder, Nutzen und Vergleich:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) nehmen an jeder Seite der Öffnungen einer Form mehr oder weniger weg; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) teilen ein großes Rechteck in Felder, damit ein Wärmepad kein einziges Loch ist; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) wiederholen die Platine. Alles ist ab Werk aus, steht in `stencil.cfg` und gilt auch für das Fenster. `compare LAYER.gtp STENCIL.dxf` sagt, welche Pads keine Öffnung haben, welche Öffnungen auf keinem Pad liegen oder darüber hinausragen (`compare_tolerance_mm`, `--tolerance`) und wie viel der Padfläche offen ist. Nur auf einem Rechner getestet: es wurde keine Paste gedruckt. Die Platinen eines Nutzens lassen sich drehen: `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every`: all, columns, rows, checker) und `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). Das Fenster hat für jeden dieser Werte ein Feld, und die Prüfung schmaler Stege umfasst auch Polygone.
+* **Reduktionen, Felder, Nutzen und Vergleich:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) nehmen an jeder Seite der Öffnungen einer Form mehr oder weniger weg; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) teilen ein großes Rechteck in Felder, damit ein Wärmepad kein einziges Loch ist; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) wiederholen die Platine. Alles ist ab Werk aus, steht in `stencil.cfg` und gilt auch für das Fenster. `compare LAYER.gtp STENCIL.dxf` sagt, welche Pads keine Öffnung haben, welche Öffnungen auf keinem Pad liegen oder darüber hinausragen (`compare_tolerance_mm`, `--tolerance`) und wie viel der Padfläche offen ist. Nur auf einem Rechner getestet: es wurde keine Paste gedruckt. Die Platinen eines Nutzens lassen sich drehen: `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every`: all, columns, rows, checker) und `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). Das Fenster hat für jeden dieser Werte ein Feld, und die Prüfung schmaler Stege umfasst auch Polygone. `compare` endet auch mit 1, wenn ein Pad weniger geöffnet ist als `compare_min_open_percent` (Vorgabe 40, 0 ohne Minimum). Die Ausgabe von `convert` richtet sich nach der Endung: `.nc`, `.ngc`, `.gcode`, `.gc`, `.tap`, `.cnc`, `.txt` oder keine für G-Code, `.plt`, `.hpgl`, `.hp` oder `.hgl` für einen Plot und `.dxf` für eine Zeichnung; jede andere wird abgelehnt.
 
 ## 🔒 Sicherheit und Schutz
 
@@ -168,7 +168,7 @@ Um ein Bild des Fensters aufzunehmen, ohne es von Hand zu öffnen, starten Sie e
 
 ## 🧪 Tests
 
-Die Suite hat 393 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
+Die Suite hat 403 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
 
 ## 🏗️ Build und Veröffentlichung
 
@@ -176,7 +176,7 @@ Die Version steht in `Cargo.toml` und in `eh3d.project.json`; jede Version hat i
 
 ### Downloads
 
-Jede Version enthält das Programm mit seinem Fenster für Windows (64 und 32 Bit), Linux (64 Bit) und macOS (Apple Silicon und Intel) als `<Name>-<Version>-<System>.zip` (Windows) oder `.tar.gz` mit dem Programm, der Lizenz, der Readme, dem Symbol und den Beispielen. Die Dateien werden von GitHub Actions gebaut, stehen mit ihrem SHA-256 in `eh3d-release.json` und sind mit dem EH3D-Schlüssel signiert. Um einen Download zu prüfen, vergleiche seinen Hash mit der danebenliegenden `.sha256`-Datei (`sha256sum -c`) und prüfe die Signatur mit der danebenliegenden `.sig`-Datei (`ssh-keygen -Y verify`). Jede Version hat außerdem eine Datei `SHA256SUMS` mit dem SHA-256 aller ihrer Dateien (`sha256sum -c --ignore-missing SHA256SUMS`); Versionen, die vor der Einführung dieser Datei veröffentlicht wurden, haben sie nicht.
+Jede Version enthält das Programm mit seinem Fenster für Windows (64 und 32 Bit) und Linux (64 Bit) als `<Name>-<Version>-<System>.zip` (Windows) oder `.tar.gz` mit dem Programm, der Lizenz, der Readme, dem Symbol und den Beispielen. Die Dateien werden von GitHub Actions gebaut, stehen mit ihrem SHA-256 in `eh3d-release.json` und sind mit dem EH3D-Schlüssel signiert. Um einen Download zu prüfen, vergleiche seinen Hash mit der danebenliegenden `.sha256`-Datei (`sha256sum -c`) und prüfe die Signatur mit der danebenliegenden `.sig`-Datei (`ssh-keygen -Y verify`). Jede Version hat außerdem eine Datei `SHA256SUMS` mit dem SHA-256 aller ihrer Dateien (`sha256sum -c --ignore-missing SHA256SUMS`); Versionen, die vor der Einführung dieser Datei veröffentlicht wurden, haben sie nicht.
 
 ## 📂 Struktur des Repositorys
 
@@ -240,6 +240,7 @@ EH3D-STENCILCAM/
 │   ├── placement.rs                             Tests von `--origin` und `--bed`: wo die Schablone auf dem Blech liegt
 │   ├── polygon.rs                               Tests der Öffnungen, die einem Polygon oder einer schrägen Bahn folgen
 │   ├── private_corpus.rs                        Tests der Leser mit einer privaten Sammlung von Beispieldateien, die EH3D_CORPUS nennt
+│   ├── open_items.rs                            Tests abgelehnter Ausgaben und Werte, gezählter Hinweise, ovaler Paste und kaum offener Pads
 │   ├── webs.rs                                  Tests der Stege zwischen Öffnungen, wiederholter Öffnungen, der Pastenmenge und von `check --json`
 │   └── window_program.rs                        Tests, dass das Fenster mit denselben Werten dasselbe Programm schreibt wie `convert`
 ├── examples/
@@ -276,7 +277,7 @@ EH3D-STENCILCAM/
 
 * Das Fenster wurde noch auf keinem Bildschirm angesehen und zeigt die Verhältnisse jeder Öffnung nicht an: das tut `check`.
 * Es wurde weder an einer Maschine noch mit einer Sammlung echter Dateien erprobt und hatte keine unabhängige Prüfung.
-* Ein Pad mit Loch wird keine Öffnung (ein Hinweis sagt warum), ein Polygon wird mit scharfen Ecken geschnitten und der Steg zwischen ihm und einer anderen Öffnung wird nicht gemessen, die Materialprofile sind Startwerte, und ein mehrfaches Schneiden in Durchgängen für ein Stahlblech gibt es nicht.
+* Ein Pad mit Loch wird keine Öffnung (ein Hinweis sagt warum), ein Polygon wird mit scharfen Ecken geschnitten (sein Steg zu anderen Öffnungen wird gemessen), die Materialprofile sind Startwerte, und ein mehrfaches Schneiden in Durchgängen für ein Stahlblech gibt es nicht.
 
 **Als Nächstes**
 

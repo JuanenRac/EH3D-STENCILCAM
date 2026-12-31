@@ -352,7 +352,16 @@ fn the_window_says_when_keeping_a_stencil_removed_the_signature_of_the_project()
         .collect();
     assert!(asked.iter().any(|n| n.contains("signature")), "{asked:?}");
     assert_eq!(std::fs::read(&path).unwrap(), before);
+    // a copy under another name asks too, and is not left behind when the person says no
+    w.cancel_save();
+    let copy = dir.path().join("copy.eh3d");
+    assert!(w.save_project_as(&copy), "{:?}", w.status);
+    assert!(w.pending.is_some() && copy.exists());
+    w.cancel_save();
+    assert!(!copy.exists());
+    assert_eq!(w.project.as_deref(), Some(path.as_path()));
     // not agreeing leaves the project as it was, and agreeing afterwards does nothing
+    assert!(!w.save_project());
     w.cancel_save();
     assert!(w.pending.is_none() && !w.confirm_save());
     assert_eq!(std::fs::read(&path).unwrap(), before);

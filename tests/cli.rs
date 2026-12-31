@@ -384,10 +384,7 @@ fn local_server(
     use std::io::{Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap().to_string();
-    let reply = format!(
-        "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-        body.len()
-    );
+    let (status, body) = (status.to_string(), body.to_string());
     let handle = std::thread::spawn(move || {
         let mut heads = Vec::new();
         for _ in 0..n {
@@ -417,7 +414,16 @@ fn local_server(
                     }
                 }
             }
-            heads.push(String::from_utf8_lossy(&buf[..got]).to_string());
+            let request = String::from_utf8_lossy(&buf[..got]).to_string();
+            let data = sent_bytes(&request);
+            let body = body
+                .replace("@SHA@", &eh3d_parser_gcode::emit::sha256_hex(&data))
+                .replace("@SIZE@", &data.len().to_string());
+            let reply = format!(
+                "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            heads.push(request);
             let _ = s.write_all(reply.as_bytes());
         }
         heads
@@ -425,7 +431,34 @@ fn local_server(
     (address, handle)
 }
 
-const CREATED: &str = "{\"artifact_id\":\"a-7\",\"blob_sha256\":\"ab\",\"size\":9}";
+/// The answer of a server that keeps what it is sent: `local_server` puts the hash and the size of the bytes of each request in it.
+const CREATED: &str = "{\"artifact_id\":\"a-7\",\"blob_sha256\":\"@SHA@\",\"size\":@SIZE@}";
+
+/// The bytes of the `data_base64` of a request.
+fn sent_bytes(request: &str) -> Vec<u8> {
+    let text = request
+        .split_once("\"data_base64\":\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map_or("", |(data, _)| data);
+    let (mut bits, mut held, mut out) = (0u32, 0u32, Vec::new());
+    for c in text.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        bits = (bits << 6 | u32::from(v)) & 0xff_ffff;
+        held += 6;
+        if held >= 8 {
+            held -= 8;
+            out.push((bits >> held) as u8);
+        }
+    }
+    out
+}
 
 fn link_file(dir: &std::path::Path, address: &str) -> String {
     let cfg = dir.join("link.cfg");

@@ -368,7 +368,11 @@ impl App {
                         }
                     }
                     if let Some(layer) = &self.win.layer {
-                        for note in layer.reader_notes.iter().take(20) {
+                        // every part that was left out is named, also when "write anyway" is ticked
+                        for note in &layer.notes {
+                            ui.colored_label(DANGER, note.as_str());
+                        }
+                        for note in &layer.reader_notes {
                             ui.colored_label(DANGER, note.as_str());
                         }
                         for note in &layer.approximated {
@@ -726,6 +730,13 @@ impl eframe::App for App {
         if let Some(p) = dropped.first() {
             if self.win.open(p) {
                 self.fit_pending = true;
+            }
+            if dropped.len() > 1 {
+                let left = (dropped.len() - 1).to_string();
+                self.win.notices.push(fill(
+                    Msg::DroppedIgnored.tr(self.win.lang),
+                    &[left.as_str()],
+                ));
             }
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::O)) {

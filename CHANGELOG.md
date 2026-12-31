@@ -4,6 +4,25 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Before updating
+
+- **`compare` can now fail:** a pad with less than 40 % of its area open ends it with 1 (`compare_min_open_percent` in the settings file; 0 takes the minimum away).
+- **An output with an ending that is not known is refused** instead of receiving G-code, and `.hpgl`, `.hp` and `.hgl` are written as a plot, like `.plt`.
+- **`--smax` must be a whole number** and `--max-bytes` a whole number above 0.
+
+### Fixed
+
+- **The arms of an L-shaped or U-shaped opening stay on their pad** after the reduction.
+- **The laser is switched off before the first move** of a program.
+- **`build.bat` ends with an error** when the build fails.
+- **The notes of a drawing say how many entities were left out**, and a bulge that cannot be read is no longer taken as a straight side.
+- **The paste of an obround opening** is that of its shape, not that of the box that holds it.
+- **A `#` inside a name of the settings file** is kept; a comment starts at the beginning of the line or after a space.
+- **A copy made with "save under another name"** is removed when the question about the signature is answered with no.
+- **A clear shape that could not be cut out** is no longer written by `--force` or "write anyway".
+- **The window names the parts of the layer that were left out**, does not keep the drawing of the previous layer, says how many dropped files it did not open and gives its own reasons for a bad value in the eight languages.
+- **What the server kept is compared** with what was sent.
+
 ## [0.2.7] - Leads inside the openings and safer outputs
 
 ### Before updating

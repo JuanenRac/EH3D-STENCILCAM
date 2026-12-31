@@ -272,6 +272,11 @@ fn region_opening(
     ))
 }
 
+/// Whether the layer could not be composed as the file says, so that an opening would be cut larger than its pad. "Write anyway" does not lift this.
+pub fn cut_larger(notes: &[String]) -> bool {
+    notes.iter().any(|n| n == "clear polarity is drawn as dark")
+}
+
 /// The same as [`from_gerber_with`] with the rules for the shapes that are not flashed pads: a track along an axis is an obround opening (a round one when it is a point), a region that
 /// is a rectangle is a rectangular one, and a region that nearly fills its enclosing rectangle may be one when `rules` say so. Every other track or region is a note with its reason.
 /// With `unite_flash_shapes` the shapes of one flash of a macro are joined first, so that a pad drawn by several of them is one opening.
@@ -460,19 +465,23 @@ pub fn max_thickness_mm(o: &Opening, limits: &Limits) -> f64 {
     by_aspect.min(area / (perimeter * limits.min_area))
 }
 
-/// The area of an opening and the length of its edge. An obround one is taken as the rectangle that holds it.
+/// The area of an opening and the length of its edge. An obround one is a rectangle with two half circles for ends.
 fn area_and_perimeter(o: &Opening) -> (f64, f64) {
     use std::f64::consts::PI;
     match o.form {
         Form::Round => (PI * (o.w / 2.0) * (o.w / 2.0), PI * o.w),
-        Form::Rounded { .. } => {
-            let r = o.form.pad_radius_mm().min(o.w.min(o.h) / 2.0);
+        Form::Rounded { .. } | Form::Obround => {
+            let r = if o.form == Form::Obround {
+                o.w.min(o.h) / 2.0
+            } else {
+                o.form.pad_radius_mm().min(o.w.min(o.h) / 2.0)
+            };
             (
                 o.w * o.h - (4.0 - PI) * r * r,
                 2.0 * (o.w + o.h) - (8.0 - 2.0 * PI) * r,
             )
         }
-        Form::Rectangle | Form::Obround => (o.w * o.h, 2.0 * (o.w + o.h)),
+        Form::Rectangle => (o.w * o.h, 2.0 * (o.w + o.h)),
     }
 }
 

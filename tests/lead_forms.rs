@@ -57,7 +57,7 @@ fn leads() -> FormLeads {
     }
 }
 
-const HEAD: &str = "G21\nG90\nF600\n";
+const HEAD: &str = "G21\nG90\nF600\nM5\n";
 /// The cut of the near rectangle with a round lead-in of 0.2 and a round lead-out of 0.4.
 const NEAR_ROUND: &str = "G0 X0.859 Y0.359\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.717 Y0.217\nM5\n";
 /// The cut of the far rectangle with a rectangular lead-in of 0.5 and lead-out of 0.1.

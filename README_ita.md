@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-stencilcam`) con 393 test eseguiti su un computer: trasforma i pad di un livello di pasta in aperture di stencil (ridotte, arrotondate, compensate per il kerf del laser e verificate per il rilascio della pasta) e le scrive come G-code o HP-GL. Ha una finestra (compilata con `--features gui`) che apre un livello pasta e disegna i pad e i percorsi di taglio, ma che non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
+**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-stencilcam`) con 403 test eseguiti su un computer: trasforma i pad di un livello di pasta in aperture di stencil (ridotte, arrotondate, compensate per il kerf del laser e verificate per il rilascio della pasta) e le scrive come G-code o HP-GL. Ha una finestra (compilata con `--features gui`) che apre un livello pasta e disegna i pad e i percorsi di taglio, e la finestra è stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.2.7` |
 | Maturità | Funzionale |
-| Test | 393 |
+| Test | 403 |
 | Stack tecnologico | Rust |
 | Su hardware reale | Non provato: nulla di questo ha girato su una macchina |
 
@@ -52,7 +52,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 |---|---|---|
 | Nucleo | 🟡 | trasforma i pad di un livello di pasta in aperture di stencil (ridotte, arrotondate, compensate per il kerf del laser e verificate per il rilascio della pasta) e le scrive come G-code o HP-GL; provato su un computer con input normali e danneggiati, non con una raccolta di file reali. |
 | Riga di comando | 🟡 | `eh3d-stencilcam` esegue le stesse funzioni della libreria e stampa il risultato; ogni errore torna come messaggio e codice di uscita diverso da zero. |
-| Test | 🟡 | 393 test passano (`cargo test`), con casi normali, casi limite e input danneggiati, e un laser simulato con un collegamento che perde e danneggia righe a caso (con seme), rinvii, arresto sicuro e ripresa. |
+| Test | 🟡 | 403 test passano (`cargo test`), con casi normali, casi limite e input danneggiati, e un laser simulato con un collegamento che perde e danneggia righe a caso (con seme), rinvii, arresto sicuro e ripresa. |
 | Sicurezza | 🟡 | Rust sicuro e semplice (`forbid(unsafe_code)`): nulla va in panico con i file ricevuti e un valore errato è un errore con il suo motivo; nessuna revisione indipendente. |
 | Finestra | 🟠 | Scritta (egui, `--features gui`): aprire o trascinare un livello pasta, scegliere il materiale, modificare i parametri, vedere i pad e i percorsi di taglio (in rosso le aperture che non rilasceranno la pasta), zoom e spostamento, esportare; la sua logica è testata, ma non è ancora stata vista su uno schermo. |
 | Hardware reale | 🔴 | Non provato: nulla di questo è stato eseguito su una macchina. |
@@ -110,7 +110,7 @@ Come si incastrano le parti di questo repository: chi lo usa, cosa contiene e da
 * **Il foglio del magazzino utensili:** `--sheet-file FOGLI.csv --sheet NOME` (o `sheet_file` e `sheet_name` in `stencil.cfg`) prende un foglio dalla tabella dei fogli che esporta il magazzino utensili (`export-sheets-csv`): il suo spessore, la sua riduzione di ogni apertura per lato, il suo kerf (un kerf di 0 prende la larghezza del fascio del laser di `--crib`) e i suoi limiti di rapporto sostituiscono quelli del materiale. Le colonne si trovano dal nome, il file si legge con un limite di dimensione (1 MiB) e di righe, ogni errore nomina la sua riga, e la riga di comando prevale sul foglio e il foglio sul file delle impostazioni. Nessun numero è un valore predefinito di questo programma: un limite di 0 non ne dà nessuno. La finestra mostra il foglio scelto.
 * **Un disegno in uscita:** `convert LIVELLO USCITA.dxf` scrive le aperture come le ha lo stencil, cerchi e rettangoli in millimetri, così lo stesso programma le rilegge; un'apertura oblunga è rifiutata a meno che `--force` la lasci fuori, e un file che esiste non viene mai sostituito se non con `--overwrite` (`--create`, il predefinito, lo rifiuta). Nemmeno una piazzola con angoli arrotondati si può disegnare ed è trattata come un'asola. I poligoni (`polygon_openings`) sono scritti dopo come polilinee chiuse dei loro angoli, e un disegno che contiene una tale polilinea è riletto come poligono.
 * **La finestra legge `stencil.cfg`, avvisa dei ponti stretti e disegna:** legge il file di impostazioni come `--config` (il pulsante *File di impostazioni...*, un file `.cfg` trascinato su di essa o `gui --config FILE`), con gli stessi intervalli e rifiuti, la lamina che nomina e il tempo stimato; mostra le coppie di aperture il cui ponte è più stretto di `min_web_mm`; e un nome che finisce in `.dxf` riceve il disegno che scrive `convert`, mai sopra un file esistente.
-* **Riduzioni, riquadri, pannello e confronto:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) tolgono più o meno da ogni lato delle aperture di una forma; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) dividono un rettangolo grande in riquadri perché un pad termico non sia un unico foro; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) ripetono la scheda. Tutto è spento di serie, sta in `stencil.cfg` e lo segue anche la finestra. `compare LAYER.gtp STENCIL.dxf` dice quali pad non hanno apertura, quali aperture non sono su alcun pad o lo superano (`compare_tolerance_mm`, `--tolerance`) e quanta parte dell'area dei pad è aperta. Provato solo su un computer: non è stata stampata pasta. Le schede di un pannello si possono ruotare: `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every`: all, columns, rows, checker) e `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). La finestra ha un campo per ciascuno di questi valori, e il controllo dei ponti stretti comprende anche i poligoni.
+* **Riduzioni, riquadri, pannello e confronto:** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) tolgono più o meno da ogni lato delle aperture di una forma; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) dividono un rettangolo grande in riquadri perché un pad termico non sia un unico foro; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) ripetono la scheda. Tutto è spento di serie, sta in `stencil.cfg` e lo segue anche la finestra. `compare LAYER.gtp STENCIL.dxf` dice quali pad non hanno apertura, quali aperture non sono su alcun pad o lo superano (`compare_tolerance_mm`, `--tolerance`) e quanta parte dell'area dei pad è aperta. Provato solo su un computer: non è stata stampata pasta. Le schede di un pannello si possono ruotare: `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every`: all, columns, rows, checker) e `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). La finestra ha un campo per ciascuno di questi valori, e il controllo dei ponti stretti comprende anche i poligoni. `compare` termina con 1 anche quando un pad è aperto meno di `compare_min_open_percent` (40 predefinito, 0 senza minimo). L’uscita di `convert` si sceglie dall’estensione: `.nc`, `.ngc`, `.gcode`, `.gc`, `.tap`, `.cnc`, `.txt` o nessuna per il G-code, `.plt`, `.hpgl`, `.hp` o `.hgl` per un tracciato e `.dxf` per un disegno; ogni altra è rifiutata.
 
 ## 🔒 Sicurezza e protezione
 
@@ -168,7 +168,7 @@ Per fare un'immagine della finestra senza aprirla a mano, eseguila con `--shot F
 
 ## 🧪 Test
 
-La suite ha 393 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
+La suite ha 403 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilazione e rilascio
 
@@ -176,7 +176,7 @@ La versione sta in `Cargo.toml` e in `eh3d.project.json`; ogni versione ha la su
 
 ### Download
 
-Ogni versione contiene il programma con la sua finestra per Windows (64 e 32 bit), Linux (64 bit) e macOS (Apple silicon e Intel), come `<nome>-<versione>-<sistema>.zip` (Windows) o `.tar.gz` con il programma, la licenza, il leggimi, l'icona e gli esempi. I file sono costruiti da GitHub Actions, elencati con il loro SHA-256 in `eh3d-release.json` e firmati con la chiave di EH3D. Per controllare un download, confronta il suo hash con il file `.sha256` accanto ad esso (`sha256sum -c`) e verifica la firma con il file `.sig` accanto ad esso (`ssh-keygen -Y verify`). Ogni versione ha anche un file `SHA256SUMS` con lo SHA-256 di tutti i suoi file (`sha256sum -c --ignore-missing SHA256SUMS`); le versioni pubblicate prima dell'aggiunta di questo file non lo hanno.
+Ogni versione contiene il programma con la sua finestra per Windows (64 e 32 bit) e Linux (64 bit), come `<nome>-<versione>-<sistema>.zip` (Windows) o `.tar.gz` con il programma, la licenza, il leggimi, l'icona e gli esempi. I file sono costruiti da GitHub Actions, elencati con il loro SHA-256 in `eh3d-release.json` e firmati con la chiave di EH3D. Per controllare un download, confronta il suo hash con il file `.sha256` accanto ad esso (`sha256sum -c`) e verifica la firma con il file `.sig` accanto ad esso (`ssh-keygen -Y verify`). Ogni versione ha anche un file `SHA256SUMS` con lo SHA-256 di tutti i suoi file (`sha256sum -c --ignore-missing SHA256SUMS`); le versioni pubblicate prima dell'aggiunta di questo file non lo hanno.
 
 ## 📂 Struttura del repository
 
@@ -240,6 +240,7 @@ EH3D-STENCILCAM/
 │   ├── placement.rs                             test di `--origin` e `--bed`: dove va lo stencil sul foglio
 │   ├── polygon.rs                               test delle aperture che seguono un poligono o una pista inclinata
 │   ├── private_corpus.rs                        test dei lettori su una raccolta privata di file di esempio indicata da EH3D_CORPUS
+│   ├── open_items.rs                            test di uscite e valori rifiutati, note contate, pasta oblunga e pad quasi chiusi
 │   ├── webs.rs                                  test dei ponti tra le aperture, delle aperture ripetute, della pasta contenuta e di `check --json`
 │   └── window_program.rs                        test che la finestra scriva lo stesso programma di `convert` con gli stessi valori
 ├── examples/
@@ -276,7 +277,7 @@ EH3D-STENCILCAM/
 
 * La finestra non è ancora stata vista su uno schermo e non mostra i rapporti di ogni apertura: lo fa `check`.
 * Non è stato provato su una macchina né con una raccolta di file reali e non ha avuto revisione indipendente.
-* Un pad con un foro non diventa un'apertura (una nota dice perché), un poligono è tagliato con spigoli vivi e il ponte tra esso e un'altra apertura non è misurato, i profili dei materiali sono punti di partenza e non c'è taglio a più passate per un foglio d'acciaio.
+* Un pad con un foro non diventa un'apertura (una nota dice perché), un poligono è tagliato con spigoli vivi (il suo ponte con le altre aperture è misurato), i profili dei materiali sono punti di partenza e non c'è taglio a più passate per un foglio d'acciaio.
 
 **Prossimi passi**
 

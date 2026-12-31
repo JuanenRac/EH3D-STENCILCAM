@@ -39,7 +39,7 @@ This note says what the program protects, who or what it does not trust, where a
 * **The temporary file of `write_atomic` has a fixed name** (the target with `.tmp`) and is written with `std::fs::write`. A file or a link of that name that someone else placed beside the target would be written through. The same-file check compares canonical names only when both paths exist. This matters only where another person can write in the folder of the output.
 * **No stencil has been cut** with this output, so no profile (Mylar, Kapton, steel), kerf, ratio limit or lead has been confirmed on a laser; the files have only been read back by the readers of the suite.
 * **The unit of a drawing** is what the drawing says. A drawing that declares the wrong unit, or none, is cut at that scale; the openings are shown before they are written, but nothing compares them with the real board.
-* **Polygon openings** have sharp corners and the web between them and another opening is not measured.
+* **Polygon openings** have sharp corners; the web between them and another opening is measured.
 * **Time.** The limits bound memory and the number of items, but no clock stops a job that takes long.
 * **The readers live in other repositories** (EH3D-CORE-LIBS, EH3D-GERBERVIEWER, EH3D-COMMON); a flaw there is not changed from here.
 * **Not reviewed independently:** the whole program has had no review by anybody outside the project. Not reviewed at all: the window as drawn on a screen and the server routes beyond the calls the program makes.

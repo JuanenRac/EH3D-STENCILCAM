@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-stencilcam`）で、コンピューター上で実行される 393 件のテストがあります：ペースト層のパッドをステンシルの開口に変換（縮小、丸め、レーザーのカーフ補正、ペースト離れの検査）し、G コードまたは HP-GL として書き出します。ウィンドウ（`--features gui` でビルド）でペーストレイヤーを開いてパッドと切断パスを描画できますが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
+**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-stencilcam`）で、コンピューター上で実行される 403 件のテストがあります：ペースト層のパッドをステンシルの開口に変換（縮小、丸め、レーザーのカーフ補正、ペースト離れの検査）し、G コードまたは HP-GL として書き出します。ウィンドウ（`--features gui` でビルド）でペーストレイヤーを開いてパッドと切断パスを描画できますが、ウィンドウは画面で確認していますが、機械では試しておらず、実際のファイルの集まりでも確認していません。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.2.7` |
 | 成熟度 | 機能する |
-| テスト | 393 |
+| テスト | 403 |
 | 技術スタック | Rust |
 | 実機での動作 | 未試験：ここにあるものは機械で動かしたことがありません |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | コア | 🟡 | ペースト層のパッドをステンシルの開口に変換（縮小、丸め、レーザーのカーフ補正、ペースト離れの検査）し、G コードまたは HP-GL として書き出します。コンピューター上で通常入力と破損入力でテスト済み。実際のファイルの集まりでは未確認。 |
 | コマンドライン | 🟡 | `eh3d-stencilcam` はライブラリと同じ関数を実行して結果を表示します。エラーはメッセージと 0 以外の終了コードで返ります。 |
-| テスト | 🟡 | 393 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力に加え、行をランダムに（シード付きで）欠落・破損させる回線を持つ模擬レーザー、再送、安全停止、再開を含みます。 |
+| テスト | 🟡 | 403 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力に加え、行をランダムに（シード付きで）欠落・破損させる回線を持つ模擬レーザー、再送、安全停止、再開を含みます。 |
 | セキュリティ | 🟡 | 安全な Rust のみ（`forbid(unsafe_code)`）。受け取ったファイルでパニックせず、不正な値は理由付きのエラーになります。独立したレビューはありません。 |
 | ウィンドウ | 🟠 | 作成済み（egui、`--features gui`）：ペーストレイヤーを開くかドロップ、材料の選択、パラメーターの編集、パッドと切断パスの表示（ペーストが抜けない開口は赤）、拡大縮小と移動、書き出し。ロジックはテスト済みですが、まだ画面での確認はしていません。 |
 | 実機 | 🔴 | 未試験：ここにあるものは機械で実行したことがありません。 |
@@ -110,7 +110,7 @@ EH3D-STENCILCAM は EH3D Fabrication Suite のプログラムの一つです。�
 * **工具庫のシート：** `--sheet-file SHEETS.csv --sheet NAME`（または `stencil.cfg` の `sheet_file` と `sheet_name`）は、工具庫が書き出すシートの表（`export-sheets-csv`）からシートを 1 つ取ります。その厚さ、各開口の片側の縮小、カーフ（カーフが 0 なら `--crib` のレーザーのビーム幅）、比の下限が材料の値に置き換わります。列は名前で探し、ファイルはサイズ（1 MiB）と行数の上限付きで読み、誤りは行番号付きで示し、コマンドラインがシートより、シートが設定ファイルより優先されます。数値はどれもこのプログラムの既定値ではなく、下限が 0 なら下限なしです。ウィンドウは選んだシートを表示します。
 * **出力としての図面：** `convert 層 出力.dxf` は、ステンシルが持つとおりの開口を円と長方形としてミリメートルで書き出し、このプログラム自身が読み戻せます。オブラウンドの開口は拒否され（`--force` で除外できます）、既存のファイルは `--overwrite` を付けない限り置き換えません（既定の `--create` は拒否します）。 角丸のパッドも図面にできないため、長円形と同じ扱いになります。 ポリゴン（`polygon_openings`）はその後に、角を結んだ閉じたポリラインとして書き出され、そのようなポリラインを含む図面はポリゴンとして読み戻されます。
 * **ウィンドウは `stencil.cfg` を読み、細いウェブを警告し、図面を書きます：** `--config` と同じように設定ファイルを読み（*設定ファイル...* ボタン、ドロップした `.cfg`、または `gui --config ファイル`）、同じ範囲と拒否、指定されたシート、推定時間を使います。ウェブが `min_web_mm` より細い開口の組を表示します。`.dxf` で終わる名前には `convert` と同じ図面を書き、既存のファイルは上書きしません。
-* **縮小、分割窓、面付け、比較：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）は、その形の開口の各辺をさらに増減します。`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）は大きな長方形を分割窓にして、サーマルパッドが一つの穴にならないようにします。`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）は基板を繰り返します。すべて初期状態ではオフで、`stencil.cfg` に書き、ウィンドウも同じように従います。`compare LAYER.gtp STENCIL.dxf` は、開口のないパッド、どのパッドにも載らない開口やパッドをはみ出す開口（`compare_tolerance_mm`、`--tolerance`）、パッド面積のうち開いている割合を示します。コンピューター上でのみ試験しました。ペーストは印刷していません。面付けの基板は回転できます：`panel_turn_deg`（`--panel-turn`）、`panel_turn_every`（`--panel-turn-every`：all、columns、rows、checker）、`panel_turn_center_x_mm`、`panel_turn_center_y_mm`（`--panel-turn-center X,Y`）。ウィンドウにはこれらの値ごとの入力欄があり、細い桟の検査は多角形も対象です。
+* **縮小、分割窓、面付け、比較：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）は、その形の開口の各辺をさらに増減します。`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）は大きな長方形を分割窓にして、サーマルパッドが一つの穴にならないようにします。`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）は基板を繰り返します。すべて初期状態ではオフで、`stencil.cfg` に書き、ウィンドウも同じように従います。`compare LAYER.gtp STENCIL.dxf` は、開口のないパッド、どのパッドにも載らない開口やパッドをはみ出す開口（`compare_tolerance_mm`、`--tolerance`）、パッド面積のうち開いている割合を示します。コンピューター上でのみ試験しました。ペーストは印刷していません。面付けの基板は回転できます：`panel_turn_deg`（`--panel-turn`）、`panel_turn_every`（`--panel-turn-every`：all、columns、rows、checker）、`panel_turn_center_x_mm`、`panel_turn_center_y_mm`（`--panel-turn-center X,Y`）。ウィンドウにはこれらの値ごとの入力欄があり、細い桟の検査は多角形も対象です。 `compare` は、パッドの開口率が `compare_min_open_percent`（既定 40、0 は下限なし）未満の場合も 1 で終了します。`convert` の出力は拡張子で決まります。G コードは `.nc`、`.ngc`、`.gcode`、`.gc`、`.tap`、`.cnc`、`.txt` または拡張子なし、プロットは `.plt`、`.hpgl`、`.hp`、`.hgl`、図面は `.dxf` で、それ以外は拒否されます。
 
 ## 🔒 セキュリティと安全
 
@@ -168,7 +168,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ## 🧪 テスト
 
-テストは 393 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
+テストは 403 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
 
 ## 🏗️ ビルドとリリース
 
@@ -176,7 +176,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ### ダウンロード
 
-各バージョンには、Windows（64 ビットと 32 ビット）、Linux（64 ビット）、macOS（Apple silicon と Intel）向けの、ウィンドウ付きのプログラムが `<名前>-<バージョン>-<システム>.zip`（Windows）または `.tar.gz` として含まれ、プログラム、ライセンス、README、アイコン、サンプルが入っています。ファイルは GitHub Actions でビルドされ、SHA-256 とともに `eh3d-release.json` に記載され、EH3D の鍵で署名されています。ダウンロードを確認するには、隣にある `.sha256` ファイルとハッシュを比較し（`sha256sum -c`）、隣にある `.sig` ファイルで署名を確認します（`ssh-keygen -Y verify`）。各バージョンには、そのすべてのファイルの SHA-256 を記載した `SHA256SUMS` ファイルもあります（`sha256sum -c --ignore-missing SHA256SUMS`）。このファイルが追加される前に公開されたバージョンにはありません。
+各バージョンには、Windows（64 ビットと 32 ビット）と Linux（64 ビット）向けの、ウィンドウ付きのプログラムが `<名前>-<バージョン>-<システム>.zip`（Windows）または `.tar.gz` として含まれ、プログラム、ライセンス、README、アイコン、サンプルが入っています。ファイルは GitHub Actions でビルドされ、SHA-256 とともに `eh3d-release.json` に記載され、EH3D の鍵で署名されています。ダウンロードを確認するには、隣にある `.sha256` ファイルとハッシュを比較し（`sha256sum -c`）、隣にある `.sig` ファイルで署名を確認します（`ssh-keygen -Y verify`）。各バージョンには、そのすべてのファイルの SHA-256 を記載した `SHA256SUMS` ファイルもあります（`sha256sum -c --ignore-missing SHA256SUMS`）。このファイルが追加される前に公開されたバージョンにはありません。
 
 ## 📂 リポジトリの構成
 
@@ -240,6 +240,7 @@ EH3D-STENCILCAM/
 │   ├── placement.rs                             `--origin` と `--bed` のテスト：ステンシルをシートのどこに置くか
 │   ├── polygon.rs                               多角形や斜めのトラックに沿う開口部のテスト
 │   ├── private_corpus.rs                        EH3D_CORPUS が指す非公開のサンプルファイル集に対するリーダーのテスト
+│   ├── open_items.rs                            拒否される出力と値、件数付きのメモ、長円のペースト量、ほとんど開いていないパッドのテスト
 │   ├── webs.rs                                  開口部間のウェブ、重複した開口部、収まるペースト量、`check --json` のテスト
 │   └── window_program.rs                        同じ値でウィンドウが `convert` と同じプログラムを書くことのテスト
 ├── examples/
@@ -276,7 +277,7 @@ EH3D-STENCILCAM/
 
 * ウィンドウは画面でまだ確認しておらず、各開口の比は表示しません。それは `check` が行います。
 * 機械でも実際のファイルの集まりでも試しておらず、独立したレビューも受けていません。
-* 穴のあるパッドは開口にならず（理由はメモに出ます）、多角形は鋭い角のまま切断され、その開口と他の開口との間のブリッジは測定されず、材料プロファイルは出発点で、鋼板向けの多パス切断はありません。
+* 穴のあるパッドは開口にならず（理由はメモに出ます）、多角形は鋭い角のまま切断され、他の開口との間のブリッジは測定され、材料プロファイルは出発点で、鋼板向けの多パス切断はありません。
 
 **次のステップ**
 

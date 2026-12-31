@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-stencilcam`) avec 393 tests exécutés sur un ordinateur : transforme les pastilles d'une couche de pâte en ouvertures de pochoir (réduites, arrondies, compensées du kerf du laser et vérifiées pour la libération de la pâte) et les écrit en G-code ou HP-GL. Il a une fenêtre (compilée avec `--features gui`) qui ouvre une couche de pâte et dessine les pastilles et les trajets de coupe, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
+**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-stencilcam`) avec 403 tests exécutés sur un ordinateur : transforme les pastilles d'une couche de pâte en ouvertures de pochoir (réduites, arrondies, compensées du kerf du laser et vérifiées pour la libération de la pâte) et les écrit en G-code ou HP-GL. Il a une fenêtre (compilée avec `--features gui`) qui ouvre une couche de pâte et dessine les pastilles et les trajets de coupe, et cette fenêtre a été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.7` |
 | Maturité | Fonctionnel |
-| Tests | 393 |
+| Tests | 403 |
 | Pile technique | Rust |
 | Sur du matériel réel | Non essayé : rien ici n'a fonctionné sur une machine |
 
@@ -52,7 +52,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 |---|---|---|
 | Cœur | 🟡 | transforme les pastilles d'une couche de pâte en ouvertures de pochoir (réduites, arrondies, compensées du kerf du laser et vérifiées pour la libération de la pâte) et les écrit en G-code ou HP-GL ; testé sur un ordinateur avec des entrées normales et abîmées, pas avec une collection de fichiers réels. |
 | Ligne de commande | 🟡 | `eh3d-stencilcam` exécute les mêmes fonctions que la bibliothèque et affiche le résultat ; chaque erreur revient sous forme de message et de code de sortie non nul. |
-| Tests | 🟡 | 393 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées, et un laser simulé avec une liaison qui perd et abîme des lignes au hasard (avec graine), renvois, arrêt sûr et reprise. |
+| Tests | 🟡 | 403 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées, et un laser simulé avec une liaison qui perd et abîme des lignes au hasard (avec graine), renvois, arrêt sûr et reprise. |
 | Sécurité | 🟡 | Rust sûr et simple (`forbid(unsafe_code)`) : rien ne panique sur les fichiers reçus et une mauvaise valeur est une erreur avec sa raison ; pas de revue indépendante. |
 | Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ouvrir ou déposer une couche de pâte, choisir le matériau, modifier les paramètres, voir les pastilles et les trajets de coupe (en rouge les ouvertures qui ne libéreront pas la pâte), zoom et déplacement, exporter ; sa logique est testée, mais elle n'a pas encore été vue sur un écran. |
 | Matériel réel | 🔴 | Non essayé : rien ici n'a été exécuté sur une machine. |
@@ -110,7 +110,7 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
 * **La feuille du magasin d'outils :** `--sheet-file FEUILLES.csv --sheet NOM` (ou `sheet_file` et `sheet_name` dans `stencil.cfg`) prend une feuille de la table des feuilles qu'exporte le magasin d'outils (`export-sheets-csv`) : son épaisseur, sa réduction de chaque ouverture par côté, sa largeur de coupe (une largeur de 0 prend la largeur du faisceau du laser de `--crib`) et ses limites de rapport remplacent celles du matériau. Les colonnes sont trouvées par leur nom, le fichier est lu avec une limite de taille (1 Mio) et de lignes, chaque défaut nomme sa ligne, et la ligne de commande l'emporte sur la feuille, la feuille sur le fichier de réglages. Aucun chiffre n'est une valeur par défaut de ce programme : une limite de 0 n'en donne aucune. La fenêtre montre la feuille choisie.
 * **Un dessin en sortie :** `convert COUCHE SORTIE.dxf` écrit les ouvertures telles que le pochoir les a, cercles et rectangles en millimètres, de sorte que ce même programme les relit ; une ouverture oblongue est refusée sauf si `--force` la laisse de côté, et un fichier existant n'est jamais remplacé sauf avec `--overwrite` (`--create`, la valeur par défaut, le refuse). Une pastille à coins arrondis ne peut pas non plus être dessinée et est traitée comme un oblong. Les polygones (`polygon_openings`) sont écrits ensuite comme des polylignes fermées de leurs coins, et un dessin qui contient une telle polyligne est relu comme un polygone.
 * **La fenêtre lit `stencil.cfg`, avertit des ponts étroits et dessine :** elle lit le fichier de réglages comme `--config` (le bouton *Fichier de réglages...*, un fichier `.cfg` déposé sur elle ou `gui --config FICHIER`), avec les mêmes plages et refus, la feuille qu'il nomme et la durée estimée ; elle montre les paires d'ouvertures dont le pont est plus étroit que `min_web_mm` ; et un nom finissant par `.dxf` reçoit le dessin que `convert` écrit, jamais par-dessus un fichier existant.
-* **Réductions, vitres, panneau et comparaison :** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) retirent plus ou moins de chaque côté des ouvertures d'une forme ; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) divisent un grand rectangle en vitres pour qu'un plot thermique ne soit pas un seul trou ; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) répètent la carte. Tout est désactivé par défaut, se règle dans `stencil.cfg` et la fenêtre le suit aussi. `compare LAYER.gtp STENCIL.dxf` dit quels plots n'ont pas d'ouverture, quelles ouvertures ne sont sur aucun plot ou le dépassent (`compare_tolerance_mm`, `--tolerance`) et quelle part de la surface des plots est ouverte. Essayé sur un ordinateur seulement : aucune pâte n'a été imprimée. Les cartes d'un panneau peuvent être tournées : `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every` : all, columns, rows, checker) et `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). La fenêtre a un champ pour chacune de ces valeurs, et le contrôle des ponts étroits couvre aussi les polygones.
+* **Réductions, vitres, panneau et comparaison :** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm` (`--extra-reduction-round`, `-rect`, `-obround`) retirent plus ou moins de chaque côté des ouvertures d'une forme ; `windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm` (`--windowpane-min`, `--windowpane-pane`, `--windowpane-web`) divisent un grand rectangle en vitres pour qu'un plot thermique ne soit pas un seul trou ; `panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm` (`--panel CxR`, `--panel-pitch X,Y`) répètent la carte. Tout est désactivé par défaut, se règle dans `stencil.cfg` et la fenêtre le suit aussi. `compare LAYER.gtp STENCIL.dxf` dit quels plots n'ont pas d'ouverture, quelles ouvertures ne sont sur aucun plot ou le dépassent (`compare_tolerance_mm`, `--tolerance`) et quelle part de la surface des plots est ouverte. Essayé sur un ordinateur seulement : aucune pâte n'a été imprimée. Les cartes d'un panneau peuvent être tournées : `panel_turn_deg` (`--panel-turn`), `panel_turn_every` (`--panel-turn-every` : all, columns, rows, checker) et `panel_turn_center_x_mm`, `panel_turn_center_y_mm` (`--panel-turn-center X,Y`). La fenêtre a un champ pour chacune de ces valeurs, et le contrôle des ponts étroits couvre aussi les polygones. `compare` finit aussi avec 1 quand une pastille est moins ouverte que `compare_min_open_percent` (40 par défaut, 0 sans minimum). La sortie de `convert` est choisie par son extension : `.nc`, `.ngc`, `.gcode`, `.gc`, `.tap`, `.cnc`, `.txt` ou aucune pour le G-code, `.plt`, `.hpgl`, `.hp` ou `.hgl` pour un tracé et `.dxf` pour un dessin ; toute autre est refusée.
 
 ## 🔒 Sécurité et protection
 
@@ -168,7 +168,7 @@ Pour prendre une capture de la fenêtre sans l'ouvrir à la main, lancez-la avec
 
 ## 🧪 Tests
 
-La suite compte 393 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
+La suite compte 403 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilation et publication
 
@@ -176,7 +176,7 @@ La version se trouve dans `Cargo.toml` et `eh3d.project.json` ; chaque version a
 
 ### Téléchargements
 
-Chaque version contient le programme avec sa fenêtre pour Windows (64 et 32 bits), Linux (64 bits) et macOS (Apple silicon et Intel), sous la forme `<nom>-<version>-<système>.zip` (Windows) ou `.tar.gz` avec le programme, la licence, le lisez-moi, l'icône et les exemples. Les fichiers sont construits par GitHub Actions, listés avec leur SHA-256 dans `eh3d-release.json` et signés avec la clé d'EH3D. Pour vérifier un téléchargement, comparez son empreinte avec le fichier `.sha256` qui l'accompagne (`sha256sum -c`) et vérifiez sa signature avec le fichier `.sig` qui l'accompagne (`ssh-keygen -Y verify`). Chaque version a aussi un fichier `SHA256SUMS` avec le SHA-256 de tous ses fichiers (`sha256sum -c --ignore-missing SHA256SUMS`) ; les versions publiées avant l'ajout de ce fichier ne l'ont pas.
+Chaque version contient le programme avec sa fenêtre pour Windows (64 et 32 bits) et Linux (64 bits), sous la forme `<nom>-<version>-<système>.zip` (Windows) ou `.tar.gz` avec le programme, la licence, le lisez-moi, l'icône et les exemples. Les fichiers sont construits par GitHub Actions, listés avec leur SHA-256 dans `eh3d-release.json` et signés avec la clé d'EH3D. Pour vérifier un téléchargement, comparez son empreinte avec le fichier `.sha256` qui l'accompagne (`sha256sum -c`) et vérifiez sa signature avec le fichier `.sig` qui l'accompagne (`ssh-keygen -Y verify`). Chaque version a aussi un fichier `SHA256SUMS` avec le SHA-256 de tous ses fichiers (`sha256sum -c --ignore-missing SHA256SUMS`) ; les versions publiées avant l'ajout de ce fichier ne l'ont pas.
 
 ## 📂 Structure du dépôt
 
@@ -240,6 +240,7 @@ EH3D-STENCILCAM/
 │   ├── placement.rs                             tests de `--origin` et `--bed` : où va le pochoir sur la feuille
 │   ├── polygon.rs                               tests des ouvertures qui suivent un polygone ou une piste en biais
 │   ├── private_corpus.rs                        tests des lecteurs sur une collection privée de fichiers d'exemple désignée par EH3D_CORPUS
+│   ├── open_items.rs                            tests des sorties et valeurs refusées, des notes comptées, de la pâte oblongue et des pastilles peu ouvertes
 │   ├── webs.rs                                  tests des ponts entre ouvertures, des ouvertures répétées, de la pâte contenue et de `check --json`
 │   └── window_program.rs                        tests que la fenêtre écrit le même programme que `convert` avec les mêmes valeurs
 ├── examples/
@@ -276,7 +277,7 @@ EH3D-STENCILCAM/
 
 * La fenêtre n'a pas encore été vue sur un écran et n'affiche pas les rapports de chaque ouverture : c'est le rôle de `check`.
 * Il n'a été essayé ni sur une machine ni avec une collection de fichiers réels, et n'a pas eu de revue indépendante.
-* Une pastille avec un trou n'est pas transformée en ouverture (une note dit pourquoi), un polygone est découpé avec des angles vifs et le pont entre lui et une autre ouverture n'est pas mesuré, les profils des matériaux sont des points de départ et il n'y a pas de découpe en plusieurs passes pour une feuille d'acier.
+* Une pastille avec un trou n'est pas transformée en ouverture (une note dit pourquoi), un polygone est découpé avec des angles vifs (son pont avec les autres ouvertures est mesuré), les profils des matériaux sont des points de départ et il n'y a pas de découpe en plusieurs passes pour une feuille d'acier.
 
 **Ensuite**
 

@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 393 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-stencilcam`），有 403 个在电脑上运行的测试：把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL。它有一个窗口（用 `--features gui` 构建），可打开锡膏层并绘制焊盘和切割路径，窗口已在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.7` |
 | 成熟度 | 可用 |
-| 测试 | 393 |
+| 测试 | 403 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 把锡膏层的焊盘变成钢网开口（缩小、倒圆、按激光切缝补偿并检查锡膏脱模），并写成 G 代码或 HP-GL；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-stencilcam` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 393 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
+| 测试 | 🟡 | 403 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入，以及带有随机（固定种子）丢行和损坏链路的模拟激光器、重发、安全停止和续传。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入锡膏层、选择材料、编辑参数、查看焊盘和切割路径（锡膏无法脱出的开口为红色）、缩放和平移、导出；其逻辑已测试，但尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -110,7 +110,7 @@ EH3D-STENCILCAM 是 EH3D Fabrication Suite 的一个程序。它以库和命令�
 * **工具库的板材：** `--sheet-file SHEETS.csv --sheet NAME`（或 `stencil.cfg` 中的 `sheet_file` 和 `sheet_name`）从工具库导出的板材表（`export-sheets-csv`）中取一块板材：其厚度、每个开口每边的缩小量、切缝宽度（切缝为 0 时取 `--crib` 中激光的光束宽度）和比值限制会取代材料的对应值。列按名称查找，文件按大小（1 MiB）和行数限制读取，每个错误都指出其行号，命令行优先于板材，板材优先于设置文件。没有任何数值是本程序的默认值：限制为 0 表示不设限。窗口会显示所选板材。
 * **以图纸作为输出：** `convert 图层 输出.dxf` 按模板实际的样子，把开口写成以毫米为单位的圆和矩形，本程序可以把它们读回；长圆形开口会被拒绝（`--force` 可将其略去），已存在的文件绝不会被替换，除非给出 `--overwrite`（默认的 `--create` 会拒绝）。圆角焊盘同样无法绘制，按长圆形处理。 多边形（`polygon_openings`）随后以由其角点组成的闭合多段线写出，含有这种多段线的图纸会被读回为多边形。
 * **窗口读取 `stencil.cfg`、提示过窄的连桥并可输出图纸：** 它像 `--config` 一样读取设置文件（*设置文件...* 按钮、拖入的 `.cfg` 或 `gui --config 文件`），范围和拒绝条件相同，并使用其中指定的片材和预计时间；它列出连桥窄于 `min_web_mm` 的开口对；以 `.dxf` 结尾的名称会得到与 `convert` 相同的图纸，且从不覆盖已有文件。
-* **缩小、分格、拼板与比较：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）对某一形状开孔的每条边再多缩或少缩；`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）把大矩形分成多个小格，使散热焊盘不再是一个大孔；`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）重复排布电路板。默认全部关闭，写在 `stencil.cfg` 中，窗口同样遵循。`compare LAYER.gtp STENCIL.dxf` 指出哪些焊盘没有开孔、哪些开孔不在任何焊盘上或超出焊盘（`compare_tolerance_mm`、`--tolerance`），以及焊盘面积中开孔所占的比例。仅在计算机上测试过：尚未印刷过锡膏。拼板中的电路板可以旋转：`panel_turn_deg`（`--panel-turn`）、`panel_turn_every`（`--panel-turn-every`：all、columns、rows、checker）以及 `panel_turn_center_x_mm`、`panel_turn_center_y_mm`（`--panel-turn-center X,Y`）。窗口为这些值各提供一个输入框，窄连筋检查也包括多边形。
+* **缩小、分格、拼板与比较：** `extra_reduction_round_mm`, `extra_reduction_rect_mm`, `extra_reduction_obround_mm`（`--extra-reduction-round`、`-rect`、`-obround`）对某一形状开孔的每条边再多缩或少缩；`windowpane_min_mm`, `windowpane_pane_mm`, `windowpane_web_mm`（`--windowpane-min`、`--windowpane-pane`、`--windowpane-web`）把大矩形分成多个小格，使散热焊盘不再是一个大孔；`panel_columns`, `panel_rows`, `panel_pitch_x_mm`, `panel_pitch_y_mm`（`--panel CxR`、`--panel-pitch X,Y`）重复排布电路板。默认全部关闭，写在 `stencil.cfg` 中，窗口同样遵循。`compare LAYER.gtp STENCIL.dxf` 指出哪些焊盘没有开孔、哪些开孔不在任何焊盘上或超出焊盘（`compare_tolerance_mm`、`--tolerance`），以及焊盘面积中开孔所占的比例。仅在计算机上测试过：尚未印刷过锡膏。拼板中的电路板可以旋转：`panel_turn_deg`（`--panel-turn`）、`panel_turn_every`（`--panel-turn-every`：all、columns、rows、checker）以及 `panel_turn_center_x_mm`、`panel_turn_center_y_mm`（`--panel-turn-center X,Y`）。窗口为这些值各提供一个输入框，窄连筋检查也包括多边形。 当某个焊盘的开口比例低于 `compare_min_open_percent`（默认 40，0 表示不设下限）时，`compare` 也以 1 结束。`convert` 的输出由扩展名决定：`.nc`、`.ngc`、`.gcode`、`.gc`、`.tap`、`.cnc`、`.txt` 或无扩展名为 G 代码，`.plt`、`.hpgl`、`.hp`、`.hgl` 为绘图，`.dxf` 为图纸；其他扩展名会被拒绝。
 
 ## 🔒 安全与防护
 
@@ -168,7 +168,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ## 🧪 测试
 
-测试套件有 393 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 403 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -176,7 +176,7 @@ cargo run --release --features gui -- --shot screen.png examples/paste.gtp   # a
 
 ### 下载
 
-每个版本都提供带窗口的程序，适用于 Windows（64 位和 32 位）、Linux（64 位）和 macOS（Apple silicon 和 Intel），文件名为 `<名称>-<版本>-<系统>.zip`（Windows）或 `.tar.gz`，内含程序、许可证、自述文件、图标和示例。这些文件由 GitHub Actions 构建，连同其 SHA-256 列在 `eh3d-release.json` 中，并使用 EH3D 的密钥签名。要检查下载的文件，请将其哈希与旁边的 `.sha256` 文件比较（`sha256sum -c`），并用旁边的 `.sig` 文件检查签名（`ssh-keygen -Y verify`）。每个版本还带有一个 `SHA256SUMS` 文件，列出其全部文件的 SHA-256（`sha256sum -c --ignore-missing SHA256SUMS`）；在加入此文件之前发布的版本没有它。
+每个版本都提供带窗口的程序，适用于 Windows（64 位和 32 位）和 Linux（64 位），文件名为 `<名称>-<版本>-<系统>.zip`（Windows）或 `.tar.gz`，内含程序、许可证、自述文件、图标和示例。这些文件由 GitHub Actions 构建，连同其 SHA-256 列在 `eh3d-release.json` 中，并使用 EH3D 的密钥签名。要检查下载的文件，请将其哈希与旁边的 `.sha256` 文件比较（`sha256sum -c`），并用旁边的 `.sig` 文件检查签名（`ssh-keygen -Y verify`）。每个版本还带有一个 `SHA256SUMS` 文件，列出其全部文件的 SHA-256（`sha256sum -c --ignore-missing SHA256SUMS`）；在加入此文件之前发布的版本没有它。
 
 ## 📂 仓库结构
 
@@ -240,6 +240,7 @@ EH3D-STENCILCAM/
 │   ├── placement.rs                             `--origin` 和 `--bed` 的测试：钢网在板材上的位置
 │   ├── polygon.rs                               沿多边形或斜向走线的开口的测试
 │   ├── private_corpus.rs                        用 EH3D_CORPUS 指定的私有样本文件集测试读取器
+│   ├── open_items.rs                            测试被拒绝的输出和数值、带数量的备注、长圆形锡膏量和几乎未开口的焊盘
 │   ├── webs.rs                                  开口之间的桥、重复的开口、容纳的锡膏量和 `check --json` 的测试
 │   └── window_program.rs                        窗口用相同数值写出与 `convert` 相同程序的测试
 ├── examples/
@@ -276,7 +277,7 @@ EH3D-STENCILCAM/
 
 * 窗口尚未在屏幕上看过，也不显示每个开口的比例：这由 `check` 完成。
 * 没有在机器上试过，也没有用大量真实文件验证过，也没有独立审查。
-* 带孔的焊盘不会变成开口（备注会说明原因），多边形以尖角切割，它与其他开口之间的桥宽不作测量，材料配置只是起点，也没有针对钢板的多道切割。
+* 带孔的焊盘不会变成开口（备注会说明原因），多边形以尖角切割，它与其他开口之间的桥宽会测量，材料配置只是起点，也没有针对钢板的多道切割。
 
 **下一步**
 

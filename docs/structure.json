@@ -674,6 +674,19 @@
           }
         },
         {
+          "name": "open_items.rs",
+          "desc": {
+            "en": "tests of refused outputs and values, counted notes, obround paste and barely open pads",
+            "es": "pruebas de salidas y valores rechazados, notas contadas, pasta ovalada y pads casi cerrados",
+            "de": "Tests abgelehnter Ausgaben und Werte, gezählter Hinweise, ovaler Paste und kaum offener Pads",
+            "fr": "tests des sorties et valeurs refusées, des notes comptées, de la pâte oblongue et des pastilles peu ouvertes",
+            "it": "test di uscite e valori rifiutati, note contate, pasta oblunga e pad quasi chiusi",
+            "ja": "拒否される出力と値、件数付きのメモ、長円のペースト量、ほとんど開いていないパッドのテスト",
+            "zh": "测试被拒绝的输出和数值、带数量的备注、长圆形锡膏量和几乎未开口的焊盘",
+            "pt": "testes de saídas e valores recusados, notas contadas, pasta oblonga e pads quase fechados"
+          }
+        },
+        {
           "name": "webs.rs",
           "desc": {
             "en": "tests of the webs between openings, repeated openings, the paste held and `check --json`",
