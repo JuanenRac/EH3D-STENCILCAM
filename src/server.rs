@@ -557,6 +557,7 @@ mod tests {
             "text/x-gcode",
             b"G0\n",
             &[],
+            Lang::En,
         )
         .unwrap();
         assert!(line.contains("x.nc") && line.contains("a-9"), "{line}");

@@ -1061,7 +1061,6 @@ impl Window {
         let rules = self.config.shape_rules();
         match paste_from_bytes_with(&beside, file.file_name(), file.bytes.clone(), &rules) {
             Ok(mut layer) => {
-                self.undo_copy();
                 self.pending = None;
                 layer.job = Some(file.clone());
                 let rel = |l: &Layer| l.job.as_ref().map(|j| j.rel.clone());

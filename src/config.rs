@@ -94,7 +94,7 @@ pub struct Settings {
 }
 
 /// Every key of `stencil.cfg` but those of the link to the EH3D server.
-pub const KEYS: [&str; 40] = [
+pub const KEYS: [&str; 41] = [
     "lead_in_mm",
     "lead_out_mm",
     "laser_wait_s",
