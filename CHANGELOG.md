@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.7] - Leads inside the openings and safer outputs
+
+### Before updating
+
+- The lead-in and lead-out of the laser now lie inside each opening, and a drawing that looks incomplete or has no unit needs --force. Not tried on a machine.
+
 ### Fixed
 
 - **The leads are inside the opening:** the lead-in and the lead-out were cut on the sheet that stays, outside the opening. They now leave the first point of the contour along the halving of its corner, into the part that falls away, and never go past its middle.
