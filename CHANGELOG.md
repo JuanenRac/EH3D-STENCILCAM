@@ -10,6 +10,10 @@ All notable changes to this project are documented here.
 - **An output with an ending that is not known is refused** instead of receiving G-code, and `.hpgl`, `.hp` and `.hgl` are written as a plot, like `.plt`.
 - **`--smax` must be a whole number** and `--max-bytes` a whole number above 0.
 
+### Added
+
+- **A `language` setting** (`auto` or one of the eight codes) gives the language of what the server answers, of the translated refusals of the command and of the window when the settings file is read. Windows usually names no language to a program, so the refusals of the server came in English there.
+
 ### Fixed
 
 - **The arms of an L-shaped or U-shaped opening stay on their pad** after the reduction.

@@ -47,12 +47,17 @@ pub fn settings_from_file(path: &str) -> Result<Settings, String> {
     settings_from_text(&text).map_err(|e| format!("{path}: {e}"))
 }
 
-/// The language of the person for the refusals of the server, from the environment (`LC_ALL`, `LC_MESSAGES`, `LANG`); English when it is none of the eight.
-pub fn language() -> Lang {
-    ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .find_map(|v| Lang::from_tag(&v))
+/// The language of the person for the refusals of the server: the one chosen in the settings file (`language`), or else that of the environment
+/// (`LC_ALL`, `LC_MESSAGES`, `LANG`; Windows does not usually set them); English when there is none of the eight.
+pub fn language(chosen: Option<crate::lang::Lang>) -> Lang {
+    chosen
+        .and_then(|l| Lang::from_tag(l.code()))
+        .or_else(|| {
+            ["LC_ALL", "LC_MESSAGES", "LANG"]
+                .iter()
+                .filter_map(|k| std::env::var(k).ok())
+                .find_map(|v| Lang::from_tag(&v))
+        })
         .unwrap_or(Lang::En)
 }
 
@@ -100,22 +105,23 @@ pub fn keep(
     format: &str,
     data: &[u8],
     params: &[(&str, &str)],
+    lang: Lang,
 ) -> Result<String, String> {
     require(&settings)?;
     let mut client = connect(settings);
-    let sent = send_artifact(&mut client, name, format, data, params, language())?;
+    let sent = send_artifact(&mut client, name, format, data, params, lang)?;
     Ok(sent_line(&artifact_name(name)?, &sent))
 }
 
 /// What the `server status` command prints: the settings of the link (the token as `***`) and, when there is a server, what it answers at `/health`.
-pub fn status_report(settings: Settings) -> Result<String, String> {
+pub fn status_report(settings: Settings, lang: Lang) -> Result<String, String> {
     let mut text = settings.to_text(false);
     if !settings.is_configured() {
         text.push_str("server mode is off\n");
         return Ok(text);
     }
     let mut client = connect(settings);
-    let line = status_line(&mut client, language())?;
+    let line = status_line(&mut client, lang)?;
     text.push_str(&line);
     text.push('\n');
     Ok(text)
@@ -570,7 +576,7 @@ mod tests {
 
     #[test]
     fn the_status_report_hides_the_token_and_tells_when_the_mode_is_off() {
-        let off = status_report(Settings::default()).unwrap();
+        let off = status_report(Settings::default(), Lang::En).unwrap();
         assert!(off.contains("server mode is off") && off.contains("server_timeout_s = 15"));
         let (address, handle) = local_server(
             1,
@@ -579,7 +585,7 @@ mod tests {
         );
         let text =
             format!("server_address = {address}\nserver_token = very-secret\nserver_retries = 0\n");
-        let report = status_report(settings_from_text(&text).unwrap()).unwrap();
+        let report = status_report(settings_from_text(&text).unwrap(), Lang::En).unwrap();
         handle.join().unwrap();
         assert!(
             report.contains("server_token = ***") && !report.contains("very-secret"),

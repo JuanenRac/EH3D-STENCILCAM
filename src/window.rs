@@ -758,6 +758,9 @@ impl Window {
                 self.fields[k].text = value;
             }
         }
+        if let Some(lang) = settings.language {
+            self.lang = lang;
+        }
         self.config = settings;
         self.config_file = Some(name_of(path));
         self.read_files.push(path.to_path_buf());

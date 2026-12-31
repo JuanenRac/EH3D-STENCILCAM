@@ -643,6 +643,44 @@ fn a_refusal_of_the_server_is_told_after_the_file_was_written() {
 }
 
 #[test]
+fn a_refusal_of_the_server_follows_the_language_of_the_settings_file() {
+    let dir = scratch("refused_language");
+    let layer = dir.join("paste.gtp");
+    fs::write(&layer, TWO_PADS).unwrap();
+    let mut told = Vec::new();
+    for chosen in ["en", "es"] {
+        let out = dir.join(format!("{chosen}.nc"));
+        let (address, handle) = local_server(
+            1,
+            "422 Unprocessable Entity",
+            "{\"error\":\"bad_artifact\",\"detail\":\"name too long\"}",
+        );
+        let cfg = link_file(&dir, &address);
+        let text = fs::read_to_string(&cfg).unwrap();
+        fs::write(&cfg, format!("{text}language = {chosen}\n")).unwrap();
+        // the system speaks German: the setting wins over it
+        let run = std::process::Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+            .args(["convert", layer.to_str().unwrap(), out.to_str().unwrap()])
+            .args(["--thickness", "0.1", "--config", &cfg, "--to-server"])
+            .env("LC_ALL", "de_DE.UTF-8")
+            .output()
+            .expect("the program runs");
+        handle.join().unwrap();
+        assert_eq!(run.status.code(), Some(1));
+        let e = String::from_utf8_lossy(&run.stderr).into_owned();
+        let line = e
+            .lines()
+            .find(|l| l.contains("not kept on the server"))
+            .unwrap_or_else(|| panic!("{e}"));
+        let said = line.split("not kept on the server: ").nth(1).unwrap();
+        told.push(said.to_string());
+    }
+    assert_ne!(told[0], told[1], "{told:?}");
+    assert!(told.iter().all(|t| t.contains("name too long")), "{told:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_server_command_shows_the_link_without_the_token_and_what_the_server_answers() {
     let dir = scratch("status");
     let (address, handle) = local_server(

@@ -50,7 +50,7 @@ const HELP: &str = "eh3d-stencilcam: solder paste stencils from the paste layer 
   eh3d-stencilcam [gui] [LAYER.gtp]  the window (a build with --features gui): with no arguments, or with a single layer, it opens; `gui` also takes --config FILE; the commands above never open it
   eh3d-stencilcam gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
-Both read the layer with a size limit (--max-bytes N, 268435456 by default; the refusal is written in the language of the system) and show what the reader says about the file, each notice with its code; --hide CODE[,CODE] leaves
+Both read the layer with a size limit (--max-bytes N, 268435456 by default; the refusal is written in the language of the `language` setting, that of the system by default) and show what the reader says about the file, each notice with its code; --hide CODE[,CODE] leaves
 out the notices of those codes (for example units-missing). --arc-tolerance MM (0.005 by default) is how closely the arcs of the layer are followed.
 
 --to-server (convert, and check --json) keeps the file that convert writes, or the JSON of check, on the EH3D server as an artifact, with the values it was cut with; it needs --config FILE with server_address and server_token and is refused before any work when they are missing.
@@ -61,7 +61,7 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 --sheet-file SHEETS.csv --sheet NAME (or sheet_file and sheet_name of the settings file) takes a sheet of the table of sheets that the tool crib exports (export-sheets-csv; a file over 1 MiB is refused): its thickness, its reduction of every opening on each side (replacing the percent of --shrink, which is then refused), its kerf (a kerf of 0 takes the beam width of the laser of --crib and --crib-laser, or --kerf) and the ratio limits it gives (a limit of 0 gives none, and --min-aspect and --min-area win over the sheet, which wins over the settings file). --thickness is refused with a sheet; --kerf and --crib are refused when the sheet has a kerf of its own.
 --rapid MM_MIN (0 by default: no estimate; otherwise 100 to 100000) is the speed of the moves with the laser off: convert then prints the estimated time of the G-code job.
 --origin X,Y moves the stencil so that the lower-left corner of its openings is at X,Y (the coordinates of the board are used as they are when it is not given). --bed WIDTH,HEIGHT refuses to write when the head would leave the bed 0..WIDTH by 0..HEIGHT: a point of a contour and, in G-code, the start of a lead-in or the end of a lead-out.
---config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, polygon_openings, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero, extra_reduction_round_mm, extra_reduction_rect_mm, extra_reduction_obround_mm, windowpane_min_mm, windowpane_pane_mm, windowpane_web_mm, panel_columns, panel_rows, panel_pitch_x_mm, panel_pitch_y_mm, panel_turn_deg, panel_turn_every, panel_turn_center_x_mm, panel_turn_center_y_mm, compare_tolerance_mm, compare_min_open_percent, sheet_file, sheet_name, and the keys of the link to the EH3D server, server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib, which only `server` and --to-server read); the options win over the file.
+--config FILE reads stencil.cfg (lead_in_mm, lead_out_mm, lead_in_round_mm, lead_out_round_mm, lead_in_rect_mm, lead_out_rect_mm, laser_wait_s, rapid_mm_min, feed_mm_min, smax, passes, min_web_mm, min_aspect, min_area, region_fit_percent, unite_flash_shapes, polygon_openings, compose_layers, step_repeat_max_commands, compose_max_items, compose_max_cuts, inconclusive_exit_zero, extra_reduction_round_mm, extra_reduction_rect_mm, extra_reduction_obround_mm, windowpane_min_mm, windowpane_pane_mm, windowpane_web_mm, panel_columns, panel_rows, panel_pitch_x_mm, panel_pitch_y_mm, panel_turn_deg, panel_turn_every, panel_turn_center_x_mm, panel_turn_center_y_mm, compare_tolerance_mm, compare_min_open_percent, sheet_file, sheet_name, language (auto, en, es, de, fr, it, ja, zh, pt: what the server answers, the translated refusals and the window), and the keys of the link to the EH3D server, server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib, which only `server` and --to-server read); the options win over the file.
 --polygons and --no-polygons (polygon_openings of the settings file, on by default) say whether a region that is not a rectangle and a track at an angle are opened along their outline; with it off they are left out and it is said.
 --min-aspect N (0.5 to 10, 1.5 by default) and --min-area N (0.1 to 2, 0.66 by default) are the limits under which an opening does not release the paste; each reason in check and in convert names the ratio, its limit and the thickest sheet for which the opening would do. A track along an axis and a region that is a rectangle become openings; --region-fit PERCENT (0 to 20, 0 by default) also opens a region that fills at least 100 minus PERCENT of its enclosing rectangle (a pad with rounded corners) as that rectangle, with a note. A region that is not a rectangle and a track at an angle are opened along their outline, with sharp corners (polygon_openings = yes, the default; --no-polygons or polygon_openings = no leaves them out and says so, --polygons asks for them over a file that says no): check measures their ratios with their area and their edge, and convert writes them to G-code, HP-GL and a drawing (a closed polyline of their corners).
 --min-web MM (0.1 by default, 0 to 5; 0 gives no warning) warns, in check and in convert, of two openings whose web (the sheet that stays between them) is narrower, or that touch or overlap; it never stops convert. Two openings of the same form, size and place are one hole: the second is left out, with a note on the standard error. check prints how many openings there are of each form and the paste they hold; check --json prints that and the rest of the result as one JSON object.
@@ -101,11 +101,19 @@ fn server_command(mut args: Vec<String>) -> Result<(), String> {
     if word != "status" {
         return Err(format!("server {word}: unknown (use: server status)"));
     }
-    let settings = match config {
-        Some(path) => server::settings_from_file(&path)?,
-        None => LinkSettings::default(),
+    let (settings, chosen) = match config {
+        Some(path) => {
+            let settings = server::settings_from_file(&path)?;
+            let text = fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+            let chosen = config::language_choice(&text).map_err(|e| format!("{path}: {e}"))?;
+            (settings, chosen)
+        }
+        None => (LinkSettings::default(), None),
     };
-    print!("{}", server::status_report(settings)?);
+    print!(
+        "{}",
+        server::status_report(settings, server::language(chosen))?
+    );
     Ok(())
 }
 
@@ -116,8 +124,10 @@ fn keep(
     format: &str,
     data: &[u8],
     params: &[(&str, &str)],
+    chosen: Option<eh3d_stencilcam::lang::Lang>,
 ) -> Result<(), String> {
-    let line = server::keep(link.clone(), name, format, data, params)
+    let lang = server::language(chosen);
+    let line = server::keep(link.clone(), name, format, data, params, lang)
         .map_err(|e| format!("{name}: not kept on the server: {e}"))?;
     println!("{line}");
     Ok(())
@@ -277,6 +287,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         cfg_sheet = config::sheet_choice(&text);
         read_files.extend(cfg_sheet.0.clone());
     }
+    // the language of the translated sentences: the one chosen in the file, or that of the system
+    let spoken = settings
+        .language
+        .unwrap_or_else(eh3d_stencilcam::lang::Lang::from_env);
     let lead_in = match flag(&mut args, "--lead-in")? {
         Some(v) => config::parse_lead("--lead-in", &v)?,
         None => settings.lead_in_mm,
@@ -503,8 +517,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             }
         }
     }
-    let bytes = read_layer_file(&layer, max_bytes, eh3d_stencilcam::layer::language())
-        .map_err(|e| format!("{layer}: {e}"))?;
+    let bytes =
+        read_layer_file(&layer, max_bytes, spoken.code()).map_err(|e| format!("{layer}: {e}"))?;
     let drawing = is_drawing(&layer);
     // whether the reader doubts that the shapes are the whole layer, or that they have this size
     let mut doubted = false;
@@ -581,7 +595,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     if cmd == "convert" && doubted && !force {
         return Err(not_passed(
             eh3d_stencilcam::lang::Msg::DoubtfulRefused
-                .tr(eh3d_stencilcam::lang::Lang::from_env())
+                .tr(spoken)
                 .to_string(),
         ));
     }
@@ -609,7 +623,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             unchecked.push("the layer file may be cut short or be in other units".to_string());
         }
         unchecked.extend(not_paste.clone());
-        let text = read_layer_file(drawing, max_bytes, eh3d_stencilcam::layer::language())
+        let text = read_layer_file(drawing, max_bytes, spoken.code())
             .map_err(|e| format!("{drawing}: {e}"))?;
         let (holes, rings, lost) = from_dxf_rules(&String::from_utf8_lossy(&text), true)
             .map_err(|e| format!("{drawing}: {e}"))?;
@@ -735,9 +749,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     if openings.is_empty() && polygons.is_empty() {
         unchecked.push("there is no opening to check".to_string());
     }
-    let unsure = || {
-        eh3d_stencilcam::lang::Msg::VerdictInconclusive.tr(eh3d_stencilcam::lang::Lang::from_env())
-    };
+    let unsure = || eh3d_stencilcam::lang::Msg::VerdictInconclusive.tr(spoken);
     let inconclusive = || {
         if unchecked.is_empty() || settings.inconclusive_exit_zero {
             Ok(())
@@ -785,6 +797,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                         ("thickness_mm", thickness.as_str()),
                         ("shrink_percent", shrink.as_str()),
                     ],
+                    settings.language,
                 )?;
             }
             if problems.is_empty() && !enclosed.is_empty() {
@@ -859,7 +872,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             if openings.is_empty() && polygons.is_empty() {
                 return Err(not_passed(
                     eh3d_stencilcam::lang::Msg::NoOpeningRefused
-                        .tr(eh3d_stencilcam::lang::Lang::from_env())
+                        .tr(spoken)
                         .to_string(),
                 ));
             }
@@ -990,6 +1003,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                         ("passes", passes_text.as_str()),
                         ("openings", count.as_str()),
                     ],
+                    settings.language,
                 )?;
             }
             Ok(())
@@ -1105,10 +1119,7 @@ fn take_picture(args: &[String]) -> ExitCode {
         eprintln!("error: --shot needs a file to write");
         return ExitCode::from(2);
     };
-    let lang = parsed
-        .lang
-        .unwrap_or_else(eh3d_stencilcam::lang::Lang::from_env);
-    match eh3d_stencilcam::gui::run_shot(parsed.files, lang, request) {
+    match eh3d_stencilcam::gui::run_shot(parsed.files, parsed.lang, request) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: the picture could not be taken: {e}");
