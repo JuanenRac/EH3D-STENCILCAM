@@ -657,17 +657,27 @@ mod hunt_round4 {
     }
 
     #[test]
-    fn the_leads_are_the_prolongations_of_the_first_and_the_last_segment() {
-        let (entry, exit) = lead_points(&[(0.0, 0.0), (10.0, 0.0)], 1.0, 2.0);
-        assert_eq!(entry, Some((-1.0, 0.0)));
-        assert_eq!(exit, Some((12.0, 0.0)));
-        let (entry, exit) = lead_points(
-            &[(0.0, 0.0), (0.0, 0.0), (10.0, 0.0), (10.0, 0.0)],
-            1.0,
-            2.0,
+    fn a_lead_goes_into_a_closed_path_and_an_open_one_has_none() {
+        assert_eq!(
+            lead_points(&[(0.0, 0.0), (10.0, 0.0)], 1.0, 2.0),
+            (None, None)
         );
-        assert_eq!(entry, Some((-1.0, 0.0)));
-        assert_eq!(exit, Some((12.0, 0.0)));
+        let square = [
+            (0.0, 0.0),
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 0.0),
+        ];
+        let (entry, exit) = lead_points(&square, 1.0, 2.0);
+        for (point, length) in [(entry.unwrap(), 1.0), (exit.unwrap(), 2.0)] {
+            let along: f64 = length / 2.0_f64.sqrt();
+            assert!(
+                (point.0 - along).abs() < 1e-9 && (point.1 - along).abs() < 1e-9,
+                "{point:?}"
+            );
+        }
     }
 
     #[test]
@@ -681,7 +691,8 @@ mod hunt_round4 {
             (None, None)
         );
         assert_eq!(lead_points(&[(3.0, 3.0)], 1.0, 1.0), (None, None));
-        let (entry, exit) = lead_points(&[(0.0, 0.0), (10.0, 0.0)], 1.0, 0.0);
+        let square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)];
+        let (entry, exit) = lead_points(&square, 1.0, 0.0);
         assert!(entry.is_some() && exit.is_none());
     }
 

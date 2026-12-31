@@ -16,7 +16,7 @@ use eh3d_serverclient::Settings as LinkSettings;
 use eh3d_stencilcam::compare;
 use eh3d_stencilcam::config;
 use eh3d_stencilcam::crib::SheetSpec;
-use eh3d_stencilcam::dxf_in::{from_dxf_rules, is_drawing};
+use eh3d_stencilcam::dxf_in::{drawing_doubts, from_dxf_rules, is_drawing};
 use eh3d_stencilcam::dxf_out;
 use eh3d_stencilcam::eh3dfile;
 use eh3d_stencilcam::layer::{hidden_codes, read_layer, read_layer_file};
@@ -25,8 +25,8 @@ use eh3d_stencilcam::openings::{
     check_json_with_polygons, deduplicated, from_gerber_rules, ratios, shrunk, summary, weak_with,
 };
 use eh3d_stencilcam::output::{
-    duration_text, estimate_time_with_forms, forms, gcode_with_form_leads, hpgl, move_to_origin,
-    outside_bed_with_leads, paths, repeated, write_atomic, FormLeads, Lead,
+    duration_text, estimate_time_with_forms, forms, gcode_with_form_leads, hpgl, may_replace,
+    move_to_origin, outside_bed_with_leads, paths, repeated, write_atomic, FormLeads, Lead,
 };
 use eh3d_stencilcam::profile::{Material, Profile};
 use eh3d_stencilcam::server;
@@ -54,7 +54,7 @@ out the notices of those codes (for example units-missing). --arc-tolerance MM (
 
 --to-server (convert, and check --json) keeps the file that convert writes, or the JSON of check, on the EH3D server as an artifact, with the values it was cut with; it needs --config FILE with server_address and server_token and is refused before any work when they are missing.
 --laser-wait SECONDS writes a G4 wait after each M3 so that the laser reaches its power before the head moves (0 by default: no wait).
---lead-in MM and --lead-out MM (0.3 by default, 0 to 5) add a straight lead-in before each contour and a lead-out after it, tangent to the contour and outside the opening, with the laser off until the start of the lead-in; 0 writes none. G-code only.
+--lead-in MM and --lead-out MM (0.3 by default, 0 to 5) add a straight lead-in before each contour and a lead-out after it, inside the opening, from the first point of the contour along the line that halves its corner and never past the middle of the opening, with the laser off until the start of the lead-in; 0 writes none. G-code only.
 --lead-in-round MM, --lead-out-round MM, --lead-in-rect MM and --lead-out-rect MM give the leads of the round openings and of the rectangular ones (0 to 5); one that is not given is the --lead-in or --lead-out value. The obround openings use --lead-in and --lead-out.
 --crib FILE.csv --crib-laser NAME takes the kerf from the beam width of a laser tool in the CSV that the tool crib of the suite exports (a file over 1 MiB is refused); it replaces --kerf.
 --sheet-file SHEETS.csv --sheet NAME (or sheet_file and sheet_name of the settings file) takes a sheet of the table of sheets that the tool crib exports (export-sheets-csv; a file over 1 MiB is refused): its thickness, its reduction of every opening on each side (replacing the percent of --shrink, which is then refused), its kerf (a kerf of 0 takes the beam width of the laser of --crib and --crib-laser, or --kerf) and the ratio limits it gives (a limit of 0 gives none, and --min-aspect and --min-area win over the sheet, which wins over the settings file). --thickness is refused with a sheet; --kerf and --crib are refused when the sheet has a kerf of its own.
@@ -71,8 +71,8 @@ A file ending in .dxf is a drawing: its circles are round openings and its close
 --panel CxR (1x1 by default, up to 50x50) repeats the board C times side by side and R times one above another, with --panel-pitch X,Y mm from a board to the next one; the panel is made before --mirror. --panel-turn DEG (0, 90, 180 or 270, counterclockwise; panel_turn_deg) turns boards of the panel, all of them or every second column, row or board (--panel-turn-every), about the middle of the openings of the board or about --panel-turn-center X,Y.
 compare reads the pads of the paste layer (with --panel and --mirror as convert has them) and the openings of a drawing, and says which pads have no opening, which openings are on no pad or go more than --tolerance MM (compare_tolerance_mm, 0.05 by default) past their pad, and how much of the area of the pads is open; a pad and a polygon are compared by the box that holds them. It ends with 1 when the places do not agree or part of a file could not be looked at.
 
-OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
-area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, or when the reader doubts that the layer is whole or in these units (it may be cut short), unless --force is given. --mirror is for the stencil of the bottom side.
+OUT ending in .plt is HP-GL for a plotter, OUT ending in .dxf is the drawing of the openings as the stencil has them (circles and rectangles in mm, the counterpart of the drawing that convert reads; an obround opening is refused unless --force leaves it out; --create, the default, refuses a file that exists and --overwrite replaces it; --origin and --bed do not apply); anything else is G-code for a laser. A G-code or HP-GL file that exists is replaced when it is a program of eh3d-stencilcam; another file only with --overwrite, --create replaces none, and a layer or drill file of a board is never written over. convert refuses to write when an opening cannot release the paste (aspect ratio under 1.5 or
+area ratio under 0.66), or when the layer has pads, tracks or regions that cannot become openings, or when the reader doubts that the layer is whole or in these units (it may be cut short), unless --force is given. It also refuses, without --force, a layer whose file says it is not a paste layer, a drawing that may be cut short or does not say its unit, and an opening that lies inside another one; check does not pass any of them. --mirror is for the stencil of the bottom side: a layer that says which side it is of is warned about when the two do not agree.
 
 Exit codes: 0 done; 1 a check that did not pass (an opening that will not release the paste in check or convert, or a layer that cannot all become openings, also in check, where it is inconclusive: a part that cannot become an opening, a file that may be cut short, no opening at all; inconclusive_exit_zero = yes in stencil.cfg ends an inconclusive check with 0) or a file that cannot be read or written; 2 a mistake in what was asked (an unknown command, option or setting, a value that does not make sense or something a command needs that is missing).";
 
@@ -496,22 +496,40 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let drawing = is_drawing(&layer);
     // whether the reader doubts that the shapes are the whole layer, or that they have this size
     let mut doubted = false;
+    // what the file says it is: not a paste layer, or the paste layer of one side
+    let mut function: Option<String> = None;
+    let mut bottom: Option<bool> = None;
     let mut polygons: Vec<eh3d_stencilcam::polygon::Ring>;
     let (mut openings, mut notes, reader_notes, reader_errors) = if drawing {
         let text = String::from_utf8_lossy(&bytes);
         let (o, rings, n) =
             from_dxf_rules(&text, rules.polygon_openings).map_err(|e| format!("{layer}: {e}"))?;
         polygons = rings;
+        if let Some(why) = drawing_doubts(&text) {
+            eprintln!("warning: {layer}: {why}");
+            doubted = true;
+        }
         (o, n, Vec::new(), 0)
     } else {
         let reading = read_layer(&bytes, max_bytes, &hide).map_err(|e| format!("{layer}: {e}"))?;
         doubted = eh3d_gerberviewer::doubtful(&reading.file.diagnostics);
+        function = eh3d_stencilcam::window::other_function(&reading.file.attributes);
+        bottom = eh3d_stencilcam::window::paste_side(&reading.file.attributes);
         let shaped = from_gerber_rules(&reading.file, arc_tolerance, &rules);
         let mut shown = reading.shown;
         shown.extend(shaped.approximated);
         polygons = shaped.polygons;
         (shaped.openings, shaped.notes, shown, reading.errors)
     };
+    match bottom {
+        Some(true) if !mirror => eprintln!(
+            "warning: {layer}: the file says it is the bottom paste layer; add --mirror, or the stencil is the wrong way round"
+        ),
+        Some(false) if mirror => eprintln!(
+            "warning: {layer}: the file says it is the top paste layer, and --mirror turns it over"
+        ),
+        _ => {}
+    }
     // the same hole twice is cut once: the second burns the edge of the first
     let (unique, duplicates_removed) = deduplicated(&openings, 0.001);
     if duplicates_removed > 0 {
@@ -549,6 +567,15 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 .to_string(),
         ));
     }
+    let not_paste = function
+        .as_ref()
+        .map(|f| format!("the file says it is a {f} layer, not a paste layer"));
+    if let Some(why) = &not_paste {
+        eprintln!("warning: {layer}: {why}");
+        if cmd == "convert" && !force {
+            return Err(not_passed(format!("{why}; use --force to write it anyway")));
+        }
+    }
     if cmd == "compare" {
         let drawing = args
             .get(1)
@@ -563,12 +590,17 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         if doubted {
             unchecked.push("the layer file may be cut short or be in other units".to_string());
         }
+        unchecked.extend(not_paste.clone());
         let text = read_layer_file(drawing, max_bytes, eh3d_stencilcam::layer::language())
             .map_err(|e| format!("{drawing}: {e}"))?;
         let (holes, rings, lost) = from_dxf_rules(&String::from_utf8_lossy(&text), true)
             .map_err(|e| format!("{drawing}: {e}"))?;
         for n in &lost {
             eprintln!("note: {drawing}: {n}");
+        }
+        if let Some(why) = drawing_doubts(&String::from_utf8_lossy(&text)) {
+            eprintln!("warning: {drawing}: {why}");
+            unchecked.push(why.to_string());
         }
         if !lost.is_empty() {
             unchecked.push(format!(
@@ -650,6 +682,20 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             );
         }
     }
+    let enclosed = eh3d_stencilcam::polygon::enclosed(&shown, &polygons_shown);
+    for (outer, inner) in &enclosed {
+        eprintln!(
+            "warning: opening {} lies inside opening {}: the cut of the outer one takes it away",
+            inner + 1,
+            outer + 1
+        );
+    }
+    let swallowed = || {
+        not_passed(format!(
+            "{} opening(s) lie inside another one",
+            enclosed.len()
+        ))
+    };
     // what `check` could not look at: with any of it, finding nothing is not a pass
     let mut unchecked: Vec<String> = Vec::new();
     if !notes.is_empty() {
@@ -661,6 +707,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     if doubted {
         unchecked.push("the layer file may be cut short or be in other units".to_string());
     }
+    unchecked.extend(not_paste.clone());
     if openings.is_empty() && polygons.is_empty() {
         unchecked.push("there is no opening to check".to_string());
     }
@@ -716,7 +763,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                     ],
                 )?;
             }
-            if problems.is_empty() {
+            if problems.is_empty() && !enclosed.is_empty() {
+                Err(swallowed())
+            } else if problems.is_empty() {
                 inconclusive()
             } else {
                 Err(not_passed(format!(
@@ -769,7 +818,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                     println!("  not checked: {part}");
                 }
             }
-            if problems.is_empty() {
+            if problems.is_empty() && !enclosed.is_empty() {
+                Err(swallowed())
+            } else if problems.is_empty() {
                 inconclusive()
             } else {
                 Err(not_passed(format!(
@@ -790,6 +841,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             if !problems.is_empty() && !force {
                 return Err(not_passed(format!("{} openings will not release the paste (run check to see them, or --force):\n{}", problems.len(), problems.iter().map(|(_, m)| m.as_str()).collect::<Vec<_>>().join("\n"))));
+            }
+            if !enclosed.is_empty() && !force {
+                return Err(swallowed());
             }
             if is_drawing(out) {
                 if origin.is_some() || bed.is_some() {
@@ -813,9 +867,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 );
                 return Ok(());
             }
-            if create || overwrite {
-                return Err("--create and --overwrite are options of a DXF output".into());
+            let target = std::path::Path::new(out);
+            if create && target.exists() {
+                return Err(format!(
+                    "file_exists: {out} already exists; use --overwrite to replace it"
+                ));
             }
+            may_replace(target, overwrite)?;
             let mut once = paths(&openings, &p)?;
             let mut once_forms = forms(&openings);
             // the outlines of the polygons come after the openings; a lead-in follows them like the one of a rectangle

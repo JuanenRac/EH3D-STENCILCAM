@@ -67,6 +67,7 @@ fn the_command_line_replaces_the_old_program_whole_and_fails_without_a_temporary
                 target.to_str().unwrap(),
                 "--thickness",
                 "0.1",
+                "--overwrite",
             ])
             .output()
             .expect("the program runs")

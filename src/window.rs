@@ -214,6 +214,14 @@ pub enum Status {
     Incomplete(usize),
     /// The reader doubts that the shapes are the whole layer or have its size (cut short, other units).
     Doubtful,
+    /// The file says it is a layer of another function than paste.
+    NotPaste(String),
+    /// Openings that lie inside another one.
+    Enclosed(usize),
+    /// The output is a layer or a drill file of a board.
+    FileNotOurs {
+        file: String,
+    },
     Weak(usize),
     BadValue {
         label: Msg,
@@ -283,6 +291,9 @@ impl Status {
             Status::Failed(why) => fill(Msg::Failed.tr(lang), &[why.as_str()]),
             Status::Incomplete(n) => fill(Msg::Incomplete.tr(lang), &[n.to_string().as_str()]),
             Status::Doubtful => Msg::DoubtfulBlocked.tr(lang).to_string(),
+            Status::NotPaste(function) => fill(Msg::NotPasteBlocked.tr(lang), &[function.as_str()]),
+            Status::Enclosed(n) => fill(Msg::EnclosedBlocked.tr(lang), &[n.to_string().as_str()]),
+            Status::FileNotOurs { file } => fill(Msg::FileNotOurs.tr(lang), &[file.as_str()]),
             Status::Weak(n) => fill(Msg::Weak.tr(lang), &[n.to_string().as_str()]),
             Status::BadValue { label, why } => {
                 fill(Msg::BadValue.tr(lang), &[label.tr(lang), why.as_str()])
@@ -407,6 +418,8 @@ pub struct Layer {
     pub doubtful: bool,
     /// What the attribute `.FileFunction` of the file says when it is not a paste layer (`Copper`, `Legend`...).
     pub other_function: Option<String>,
+    /// The side the file says its paste layer is of: `Some(true)` the bottom, `Some(false)` the top.
+    pub bottom: Option<bool>,
 }
 
 /// The window.
@@ -455,6 +468,8 @@ pub struct Window {
     pub config_file: Option<String>,
     /// The pairs of openings whose web is narrower than `min_web_mm`, by their numbers (from 1), as the command warns of them.
     pub webs: Vec<NarrowWeb>,
+    /// How many openings lie inside another one.
+    enclosed: usize,
     /// The estimated time of the last G-code written, when the settings give the speed of the moves with the laser off.
     pub estimate: Option<String>,
     /// The settings file and the tables that were read: none of them may be written over.
@@ -490,6 +505,7 @@ impl Window {
             config: config::Settings::default(),
             config_file: None,
             webs: Vec::new(),
+            enclosed: 0,
             estimate: None,
             read_files: Vec::new(),
         }
@@ -791,6 +807,13 @@ impl Window {
         if let Some(function) = &layer.other_function {
             out.push(fill(Msg::LayerNotPaste.tr(self.lang), &[function.as_str()]));
         }
+        match layer.bottom {
+            Some(true) if !self.mirror => {
+                out.push(Msg::BottomNotMirrored.tr(self.lang).to_string())
+            }
+            Some(false) if self.mirror => out.push(Msg::TopMirrored.tr(self.lang).to_string()),
+            _ => {}
+        }
         out
     }
 
@@ -828,12 +851,20 @@ impl Window {
     }
 
     fn put_sheet_in_fields(&mut self, s: &SheetSpec) {
+        let had_kerf = self.sheet.as_ref().is_some_and(|old| old.kerf_mm > 0.0);
+        let of_material = default_fields(self.material)
+            .into_iter()
+            .find(|f| f.key == "kerf_mm")
+            .map(|f| f.text)
+            .unwrap_or_default();
         for f in &mut self.fields {
             match f.key {
                 "thickness_mm" => f.text = s.thickness_mm.to_string(),
                 "shrink_percent" => f.text = "0".to_string(),
                 // a sheet that takes its kerf from a laser of the crib leaves the kerf of the material
                 "kerf_mm" if s.kerf_mm > 0.0 => f.text = s.kerf_mm.to_string(),
+                // not the kerf of the sheet that was chosen before
+                "kerf_mm" if had_kerf => f.text = of_material.clone(),
                 _ => {}
             }
         }
@@ -1014,6 +1045,10 @@ impl Window {
             Ok(mut layer) => {
                 self.pending = None;
                 layer.job = Some(file.clone());
+                let rel = |l: &Layer| l.job.as_ref().map(|j| j.rel.clone());
+                if self.layer.as_ref().and_then(rel) != rel(&layer) {
+                    self.forget_choices();
+                }
                 self.layer = Some(layer);
                 self.update();
                 true
@@ -1222,6 +1257,7 @@ impl Window {
                 self.pending = None;
                 self.changed = None;
                 self.seen = None;
+                self.forget_choices();
                 self.layer = Some(layer);
                 self.update();
                 true
@@ -1230,6 +1266,14 @@ impl Window {
                 self.status = Status::Failed(why);
                 false
             }
+        }
+    }
+
+    /// "Write anyway" and the mirror were ticked for the layer that is open: another one does not inherit them. With no layer open yet they are for the one that comes.
+    fn forget_choices(&mut self) {
+        if self.layer.is_some() {
+            self.force = false;
+            self.mirror = false;
         }
     }
 
@@ -1245,6 +1289,12 @@ impl Window {
         if doubtful {
             return Some(Status::Doubtful);
         }
+        if let Some(function) = self.layer.as_ref().and_then(|l| l.other_function.clone()) {
+            return Some(Status::NotPaste(function));
+        }
+        if self.enclosed > 0 {
+            return Some(Status::Enclosed(self.enclosed));
+        }
         (!self.weak.is_empty()).then_some(Status::Weak(self.weak.len()))
     }
 
@@ -1252,6 +1302,7 @@ impl Window {
     pub fn update(&mut self) -> bool {
         self.webs.clear();
         self.estimate = None;
+        self.enclosed = 0;
         if self.layer.is_none() {
             self.status = Status::NoLayer;
             return false;
@@ -1345,10 +1396,12 @@ impl Window {
                     .into_iter()
                     .map(|(i, _)| s.len() + i),
             );
-            Ok((weak, all, webs))
+            let inside = polygon::enclosed(&s, &rings).len();
+            Ok((weak, all, webs, inside))
         });
         match found {
-            Ok((list, all, webs)) => {
+            Ok((list, all, webs, inside)) => {
+                self.enclosed = inside;
                 self.webs = webs;
                 self.weak = list;
                 self.ratios = all;
@@ -1468,6 +1521,12 @@ impl Window {
         });
         if an_input {
             self.status = Status::InputFile;
+            return false;
+        }
+        if crate::output::is_board_file(out) {
+            self.status = Status::FileNotOurs {
+                file: out.display().to_string(),
+            };
             return false;
         }
         if let Some(block) = self.blocker() {
@@ -1690,7 +1749,25 @@ pub fn paste_from_bytes_with(
         job: None,
         doubtful: eh3d_gerberviewer::doubtful(&reading.file.diagnostics),
         other_function: other_function(&reading.file.attributes),
+        bottom: paste_side(&reading.file.attributes),
     })
+}
+
+/// The side of a paste layer that says so with `.FileFunction,Paste,Top` or `Paste,Bot`: `Some(true)` for the bottom one.
+pub fn paste_side(attributes: &[eh3d_parser_gerber::Attribute]) -> Option<bool> {
+    let values = &attributes
+        .iter()
+        .find(|a| a.kind == "TF" && a.name == ".FileFunction")?
+        .values;
+    if !values.first()?.trim().eq_ignore_ascii_case("Paste") {
+        return None;
+    }
+    let side = values.get(1)?.trim();
+    if side.eq_ignore_ascii_case("Bot") {
+        Some(true)
+    } else {
+        side.eq_ignore_ascii_case("Top").then_some(false)
+    }
 }
 
 /// The function that a file declares for itself with `.FileFunction` when it is not a paste layer. None when it says paste or says nothing.

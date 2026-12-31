@@ -112,10 +112,15 @@ pub enum Msg {
     DoubtfulRefused,
     DoubtfulBlocked,
     NoOpeningRefused,
+    EnclosedBlocked,
+    BottomNotMirrored,
+    TopMirrored,
+    NotPasteBlocked,
+    FileNotOurs,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 102] = [
+    pub const ALL: [Msg; 107] = [
         Msg::Open,
         Msg::Export,
         Msg::Language,
@@ -218,6 +223,11 @@ impl Msg {
         Msg::DoubtfulRefused,
         Msg::DoubtfulBlocked,
         Msg::NoOpeningRefused,
+        Msg::EnclosedBlocked,
+        Msg::BottomNotMirrored,
+        Msg::TopMirrored,
+        Msg::NotPasteBlocked,
+        Msg::FileNotOurs,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1242,6 +1252,56 @@ impl Msg {
                 "出力ファイルは設定ファイルか読み込んだ表です。別の名前を選んでください",
                 "输出文件是设置文件或已读取的表格；请选择其他名称",
                 "O ficheiro de saída é o de definições ou uma tabela lida; escolha outro nome",
+            ],
+            Msg::EnclosedBlocked => [
+                "{0} opening(s) lie inside another one, so the cut would take them away; tick the box to write anyway",
+                "{0} abertura(s) quedan dentro de otra, así que el corte se las llevaría; marque la casilla para escribir de todos modos",
+                "{0} Öffnung(en) liegen in einer anderen und gingen beim Schnitt verloren; zum Schreiben trotzdem das Kästchen anhaken",
+                "{0} ouverture(s) sont à l'intérieur d'une autre et la découpe les emporterait ; cochez la case pour écrire quand même",
+                "{0} apertura/e sono dentro un'altra e il taglio le porterebbe via; spunta la casella per scrivere comunque",
+                "{0} 個の開口が別の開口の内側にあり、切断で失われます。それでも書き出すにはチェックを入れてください",
+                "有 {0} 个开孔位于另一个开孔内部，切割时会一起脱落；勾选此框可强制输出",
+                "{0} abertura(s) ficam dentro de outra, por isso o corte levá-las-ia; assinale a caixa para escrever na mesma",
+            ],
+            Msg::BottomNotMirrored => [
+                "Warning: the file says it is the bottom paste layer; tick the mirror, or the stencil is the wrong way round",
+                "Aviso: el archivo dice que es la pasta de la cara inferior; marque el espejo o la plantilla saldrá del revés",
+                "Warnung: Die Datei ist laut eigener Angabe die Pastenebene der Unterseite; Spiegeln anhaken, sonst ist die Schablone seitenverkehrt",
+                "Attention : le fichier indique la pâte de la face inférieure ; cochez le miroir, sinon le pochoir sera à l'envers",
+                "Attenzione: il file dichiara la pasta del lato inferiore; spunta lo specchio o lo stencil sarà al contrario",
+                "警告：このファイルは裏面のペーストレイヤーです。ミラーにチェックを入れないとステンシルが裏返しになります",
+                "警告：该文件声明为底面锡膏层；请勾选镜像，否则钢网方向相反",
+                "Aviso: o ficheiro diz que é a pasta da face inferior; assinale o espelho ou o estêncil fica do avesso",
+            ],
+            Msg::TopMirrored => [
+                "Warning: the file says it is the top paste layer and the mirror turns it over",
+                "Aviso: el archivo dice que es la pasta de la cara superior y el espejo la voltea",
+                "Warnung: Die Datei ist laut eigener Angabe die Pastenebene der Oberseite, und das Spiegeln wendet sie",
+                "Attention : le fichier indique la pâte de la face supérieure et le miroir la retourne",
+                "Attenzione: il file dichiara la pasta del lato superiore e lo specchio la capovolge",
+                "警告：このファイルは表面のペーストレイヤーですが、ミラーで裏返されます",
+                "警告：该文件声明为顶面锡膏层，而镜像会将其翻转",
+                "Aviso: o ficheiro diz que é a pasta da face superior e o espelho vira-a",
+            ],
+            Msg::NotPasteBlocked => [
+                "The file says it is a {0} layer, not a paste layer; tick the box to write anyway",
+                "El archivo dice que es una capa {0}, no de pasta; marque la casilla para escribir de todos modos",
+                "Die Datei bezeichnet sich als {0}-Ebene, nicht als Pastenebene; zum Schreiben trotzdem das Kästchen anhaken",
+                "Le fichier indique une couche {0}, pas une couche de pâte ; cochez la case pour écrire quand même",
+                "Il file dichiara di essere un livello {0}, non di pasta; spunta la casella per scrivere comunque",
+                "このファイルは {0} レイヤーであり、ペーストレイヤーではありません。それでも書き出すにはチェックを入れてください",
+                "该文件声明为 {0} 层，不是锡膏层；勾选此框可强制输出",
+                "O ficheiro diz que é uma camada {0}, não de pasta; assinale a caixa para escrever na mesma",
+            ],
+            Msg::FileNotOurs => [
+                "{0} is a layer or a drill file of a board; choose another name",
+                "{0} es una capa o un archivo de taladros de una placa; elija otro nombre",
+                "{0} ist eine Lage oder Bohrdatei einer Platine; einen anderen Namen wählen",
+                "{0} est une couche ou un fichier de perçage d'une carte ; choisissez un autre nom",
+                "{0} è uno strato o un file di foratura di una scheda; scegli un altro nome",
+                "{0} は基板のレイヤーまたはドリルファイルです。別の名前を選んでください",
+                "{0} 是电路板的图层或钻孔文件；请选择其他名称",
+                "{0} é uma camada ou um ficheiro de furação de uma placa; escolha outro nome",
             ],
         }
     }

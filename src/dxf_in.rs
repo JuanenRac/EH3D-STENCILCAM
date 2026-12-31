@@ -318,3 +318,27 @@ fn rectangle(e: &Entity, unit: f64) -> Option<Opening> {
         form: Form::Rectangle,
     })
 }
+
+/// Why a drawing may not be the whole stencil or have its size: it does not end, a section of it is not closed or it does not say its unit (millimetres are then only a guess).
+pub fn drawing_doubts(text: &str) -> Option<&'static str> {
+    let mut lines = text.lines().map(str::trim);
+    let (mut ended, mut open, mut unit) = (false, 0i64, false);
+    let mut variable = false;
+    while let (Some(code), Some(value)) = (lines.next(), lines.next()) {
+        match (code, value) {
+            ("0", "SECTION") => open += 1,
+            ("0", "ENDSEC") => open -= 1,
+            ("0", "EOF") => ended = true,
+            ("9", name) => variable = name == "$INSUNITS",
+            ("70", number) if variable => unit = number.parse::<i64>().is_ok_and(|n| n != 0),
+            _ => {}
+        }
+    }
+    if !ended || open != 0 {
+        Some("the drawing may be cut short (it does not end as a DXF file does)")
+    } else if !unit {
+        Some("the drawing does not say its unit: millimetres are only supposed")
+    } else {
+        None
+    }
+}

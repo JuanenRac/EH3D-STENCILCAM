@@ -33,12 +33,12 @@ fn close(a: f64, b: f64) -> bool {
 fn a_rectangle_with_leads_takes_the_cut_the_wait_and_the_walk_from_the_origin() {
     // cut: lead-in 0.3 + perimeter 6 + lead-out 0.3 = 6.6 mm at 600 mm/min = 0.66 s
     // wait: one M3, 2 s
-    // walk: from (0, 0) to the start of the lead-in (1.3, 0.5): sqrt(1.69 + 0.25) = 1.3928388277 mm at 3000 mm/min = 0.0278567766 s
+    // walk: from (0, 0) to the start of the lead-in (0.787868, 0.287868) = 0.8388110019 mm at 3000 mm/min = 0.0167762200 s
     let t = estimate_time(&[rectangle_at(0.0)], 600.0, 2.0, (0.3, 0.3), 3000.0).unwrap();
     assert!(close(t.cutting_s, 0.66), "{t:?}");
     assert!(close(t.waiting_s, 2.0), "{t:?}");
-    assert!(close(t.rapid_s, 0.027_856_776_554_368_24), "{t:?}");
-    assert!(close(t.total_s(), 2.687_856_776_554_368), "{t:?}");
+    assert!(close(t.rapid_s, 0.016_776_220_038_281_654), "{t:?}");
+    assert!(close(t.total_s(), 2.676_776_220_038_281_6), "{t:?}");
 }
 
 #[test]
@@ -52,15 +52,15 @@ fn without_leads_and_without_a_wait_only_the_perimeter_and_the_walk_count() {
 
 #[test]
 fn two_rectangles_are_walked_from_the_end_of_the_lead_out_of_the_first() {
-    // the second rectangle is 10 mm to the right. The first one ends at (1, 0.5) and its lead-out at (1, 0.8); the second lead-in starts at (11.3, 0.5).
-    // walk: 1.3928388277 + sqrt(10.3^2 + 0.3^2) = 1.3928388277 + 10.3043680059 = 11.6972068336 mm at 3000 mm/min = 0.2339441367 s
+    // the second rectangle is 10 mm to the right. The first lead-out ends at (0.787868, 0.287868); the second lead-in starts 10 mm to its right.
+    // walk: 0.8388110019 + 10 = 10.8388110019 mm at 3000 mm/min = 0.2167762200 s
     // cut: two times 6.6 mm = 13.2 mm at 600 mm/min = 1.32 s; wait: two times 2 s
     // the list is given far one first: the walk goes to the nearest start from the origin anyway
     let both = [rectangle_at(10.0), rectangle_at(0.0)];
     let t = estimate_time(&both, 600.0, 2.0, (0.3, 0.3), 3000.0).unwrap();
     assert!(close(t.cutting_s, 1.32), "{t:?}");
     assert!(close(t.waiting_s, 4.0), "{t:?}");
-    assert!(close(t.rapid_s, 0.233_944_136_671_382_7), "{t:?}");
+    assert!(close(t.rapid_s, 0.216_776_220_038_281_65), "{t:?}");
 }
 
 #[test]

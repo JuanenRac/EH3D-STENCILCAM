@@ -289,25 +289,6 @@ fn same_point(a: (f64, f64), b: (f64, f64)) -> bool {
     (a.0 - b.0).hypot(a.1 - b.1) < SAME_POINT_MM
 }
 
-/// The unit vector of the first segment of a path that has a length (a path may start with repeated points), or `None` when every point is the same.
-fn first_direction(path: &[(f64, f64)]) -> Option<(f64, f64)> {
-    let a = *path.first()?;
-    path.iter()
-        .skip(1)
-        .find(|p| !same_point(**p, a))
-        .map(|b| unit(a, *b))
-}
-
-/// The unit vector of the last segment of a path that has a length, pointing into the last point.
-fn last_direction(path: &[(f64, f64)]) -> Option<(f64, f64)> {
-    let z = *path.last()?;
-    path.iter()
-        .rev()
-        .skip(1)
-        .find(|p| !same_point(**p, z))
-        .map(|a| unit(*a, z))
-}
-
 fn unit(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = dx.hypot(dy);
@@ -317,21 +298,80 @@ fn unit(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
 /// The point where the tool enters the sheet and the point where it leaves it (each is `None` when its lead is 0).
 pub type LeadPoints = (Option<(f64, f64)>, Option<(f64, f64)>);
 
-/// Where the head enters and where it leaves a closed path: the point `lead_in_mm` before its first point on the straight line of its first segment, and the point
-/// `lead_out_mm` after its last point on the straight line of its last segment (the lead lines are the prolongations of the contour, tangent to it, so the laser does not
-/// turn at the join). An outline of the stencil is convex and runs counter-clockwise, so both points lie outside the opening, on the sheet. A length of 0, or a path with no
-/// length at all, gives `None` for that end.
+/// Where the head enters and where it leaves a closed path. Both are inside the opening, on the part that falls away, so that the burn of the start and the end is never on
+/// the edge of the opening nor on the sheet that stays: the lead runs from the first point of the path along the line that halves the corner there, `lead_in_mm` (and
+/// `lead_out_mm`) long, and never past the middle of the opening on that line. A length of 0, a path that is not closed or one with no inside gives `None`.
 pub fn lead_points(path: &[(f64, f64)], lead_in_mm: f64, lead_out_mm: f64) -> LeadPoints {
-    let mut entry = None;
-    let mut exit = None;
-    if let (true, Some(u)) = (lead_in_mm > 0.0, first_direction(path)) {
-        entry = Some((path[0].0 - u.0 * lead_in_mm, path[0].1 - u.1 * lead_in_mm));
+    let Some((direction, room)) = inward_direction(path) else {
+        return (None, None);
+    };
+    let start = path[0];
+    let at = |length: f64| {
+        (length > 0.0).then(|| {
+            let d = length.min(room);
+            (start.0 + direction.0 * d, start.1 + direction.1 * d)
+        })
+    };
+    (at(lead_in_mm), at(lead_out_mm))
+}
+
+/// The unit direction from the first point of a closed path into it and how far a lead may go that way (half the way to the opposite edge).
+fn inward_direction(path: &[(f64, f64)]) -> Option<((f64, f64), f64)> {
+    let (&start, &end) = (path.first()?, path.last()?);
+    let apart = |p: &&(f64, f64)| !same_point(**p, start);
+    if !same_point(end, start) {
+        return None;
     }
-    if let (true, Some(v)) = (lead_out_mm > 0.0, last_direction(path)) {
-        let z = path[path.len() - 1];
-        exit = Some((z.0 + v.0 * lead_out_mm, z.1 + v.1 * lead_out_mm));
+    let next = *path.iter().find(apart)?;
+    let previous = *path.iter().rev().find(apart)?;
+    let (u1, u2) = (unit(start, next), unit(start, previous));
+    let (bx, by) = (u1.0 + u2.0, u1.1 + u2.1);
+    let len = bx.hypot(by);
+    let mut b = if len > 1e-9 {
+        (bx / len, by / len)
+    } else {
+        (-u1.1, u1.0)
+    };
+    let probe = |b: (f64, f64)| (start.0 + b.0 * 1e-7, start.1 + b.1 * 1e-7);
+    if !inside(probe(b), path) {
+        b = (-b.0, -b.1);
+        if !inside(probe(b), path) {
+            return None;
+        }
     }
-    (entry, exit)
+    let mut hit = f64::INFINITY;
+    for edge in path.windows(2) {
+        let e = (edge[1].0 - edge[0].0, edge[1].1 - edge[0].1);
+        let denominator = b.0 * e.1 - b.1 * e.0;
+        if denominator.abs() < 1e-12 {
+            continue;
+        }
+        let w = (edge[0].0 - start.0, edge[0].1 - start.1);
+        let t = (w.0 * e.1 - w.1 * e.0) / denominator;
+        let s = (w.0 * b.1 - w.1 * b.0) / denominator;
+        if t > 1e-6 && (-1e-9..=1.0 + 1e-9).contains(&s) {
+            hit = hit.min(t);
+        }
+    }
+    hit.is_finite().then_some((b, hit * 0.5))
+}
+
+/// Whether a point is inside a closed outline (a ray to the right crosses it an odd number of times). The outline may repeat its first point at the end or not.
+pub fn inside(p: (f64, f64), outline: &[(f64, f64)]) -> bool {
+    let Some(&last) = outline.last() else {
+        return false;
+    };
+    let mut previous = last;
+    let mut odd = false;
+    for &q in outline {
+        if (q.1 > p.1) != (previous.1 > p.1)
+            && p.0 < q.0 + (p.1 - q.1) / (previous.1 - q.1) * (previous.0 - q.0)
+        {
+            odd = !odd;
+        }
+        previous = q;
+    }
+    odd
 }
 
 /// Like [`gcode_with_wait`], with a straight tangent lead-in of `lead_in_mm` before each path and a lead-out of `lead_out_mm` after it (see [`lead_points`]; each at most
@@ -602,11 +642,27 @@ pub fn hpgl(paths: &[Path]) -> String {
 /// Writes `text` to a temporary file beside `file` and renames it over `file`, so that a cut or a full disk leaves the old file whole, never a half written program for the
 /// laser. When anything fails the temporary file is removed and the error starts with the code `file_unwritable`. Whether a file may be replaced is for the caller to decide before.
 pub fn write_atomic(file: &std::path::Path, text: &str) -> Result<(), String> {
-    let mut tmp = file.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = std::path::PathBuf::from(tmp);
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let fail = |e: std::io::Error| format!("file_unwritable: {}: {e}", file.display());
-    if let Err(e) = std::fs::write(&tmp, text) {
+    // a name of its own, made only if it is not there: a file of the person is never written over to make room
+    let (tmp, mut handle) = loop {
+        let mut name = file.as_os_str().to_owned();
+        let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        name.push(format!(".{}-{number}.tmp", std::process::id()));
+        let tmp = std::path::PathBuf::from(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(handle) => break (tmp, handle),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(fail(e)),
+        }
+    };
+    let written = std::io::Write::write_all(&mut handle, text.as_bytes());
+    drop(handle);
+    if let Err(e) = written {
         let _ = std::fs::remove_file(&tmp);
         return Err(fail(e));
     }
@@ -614,4 +670,44 @@ pub fn write_atomic(file: &std::path::Path, text: &str) -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp);
         fail(e)
     })
+}
+
+/// The extensions of the layers and drills of a board: a stencil is never written over one of them.
+const BOARD_FILES: [&str; 13] = [
+    "gbr", "gtp", "gbp", "gtl", "gbl", "gts", "gbs", "gto", "gbo", "gko", "gm1", "drl", "xln",
+];
+
+/// Whether `file` is a file of the board that is there: it is never written over.
+pub fn is_board_file(file: &std::path::Path) -> bool {
+    file.exists()
+        && file.extension().is_some_and(|e| {
+            BOARD_FILES
+                .iter()
+                .any(|known| e.eq_ignore_ascii_case(known))
+        })
+}
+
+/// Whether the command may write its program at `file`: a new file always, a program it made itself again, any other file only when it is asked to overwrite, and never a
+/// file of the board.
+pub fn may_replace(file: &std::path::Path, overwrite: bool) -> Result<(), String> {
+    if is_board_file(file) {
+        return Err(format!(
+            "file_exists: {} is a layer or a drill file of a board; write the stencil to another file",
+            file.display()
+        ));
+    }
+    if overwrite || !file.is_file() {
+        return Ok(());
+    }
+    let mut head = Vec::new();
+    let read = std::fs::File::open(file)
+        .and_then(|f| std::io::Read::read_to_end(&mut std::io::Read::take(f, 512), &mut head));
+    let head = String::from_utf8_lossy(&head);
+    if read.is_ok() && (head.contains("eh3d-stencilcam") || head.starts_with("IN;SP1;")) {
+        return Ok(());
+    }
+    Err(format!(
+        "file_exists: {} already exists and is not a program of eh3d-stencilcam; use --overwrite to replace it",
+        file.display()
+    ))
 }
