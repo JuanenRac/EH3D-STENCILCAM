@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-//! The straight tangent lead-in and lead-out of every cut, and the settings file that gives their length: cases worked out by hand for a rectangle and a circle, the range of the
+//! The straight lead-in and lead-out of every cut, inside the opening, and the settings file that gives their length: cases worked out by hand for a rectangle and a circle, the range of the
 //! values, the walk of the strict mode over the result and the command line.
 
 use eh3d_parser_gcode::{interpret, parse, Dialect, Motion, Severity};
@@ -34,13 +34,12 @@ fn circle() -> Vec<(f64, f64)> {
 }
 
 #[test]
-fn a_rectangle_enters_on_the_line_of_its_first_side_and_leaves_on_the_line_of_its_last() {
-    // the first side runs from (1, 0.5) towards -x, so the lead-in starts 0.3 behind it at (1.3, 0.5); the last side runs up along x = 1 into (1, 0.5), so the lead-out
-    // goes on to (1, 0.8). Both lie outside the rectangle, on the sheet.
+fn a_rectangle_enters_from_inside_and_leaves_into_it() {
+    // the corner (1, 0.5) is halved by the direction (-1, -1) / sqrt(2): 0.3 mm along it is (0.788, 0.288), inside the rectangle, where the material falls away
     let g = gcode_with_leads(&[rectangle()], 600.0, 1000, 0.0, 0.3, 0.3).unwrap();
     assert_eq!(
         g,
-        "G21\nG90\nF600\nG0 X1.3 Y0.5\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X1 Y0.8\nM5\nM2\n"
+        "G21\nG90\nF600\nG0 X0.788 Y0.288\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.788 Y0.288\nM5\nM2\n"
     );
 }
 
@@ -50,42 +49,38 @@ fn the_laser_is_switched_on_at_the_start_of_the_lead_in_and_waits_there() {
     let g = gcode_with_leads(&[rectangle()], 600.0, 1000, 0.2, 0.5, 0.0).unwrap();
     assert_eq!(
         g,
-        "G21\nG90\nF600\nG0 X1.5 Y0.5\nM3 S1000\nG4 P0.2\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nM5\nM2\n"
+        "G21\nG90\nF600\nG0 X0.646 Y0.146\nM3 S1000\nG4 P0.2\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nM5\nM2\n"
     );
     // only a lead-out of 0.25: the head goes to the first point as before
     let g = gcode_with_leads(&[rectangle()], 600.0, 1000, 0.0, 0.0, 0.25).unwrap();
     assert_eq!(
         g,
-        "G21\nG90\nF600\nG0 X1 Y0.5\nM3 S1000\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X1 Y0.75\nM5\nM2\n"
+        "G21\nG90\nF600\nG0 X1 Y0.5\nM3 S1000\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.823 Y0.323\nM5\nM2\n"
     );
 }
 
 #[test]
-fn a_circle_has_its_leads_tangent_to_its_first_and_last_chords() {
+fn a_circle_has_its_leads_inside_it() {
     let c = circle();
-    // the first chord goes from angle 0 to 11.25 degrees: its direction is (-sin 5.625, cos 5.625) = (-0.098017, 0.995185); 0.3 mm behind (1, 0) is (1.029405, -0.298555),
-    // and the last chord comes up into (1, 0) with the direction (0.098017, 0.995185), so the lead-out ends at (1.029405, 0.298555)
+    // the two chords at (1, 0) are mirror images, so the corner is halved towards the centre: 0.3 mm along it is (0.7, 0)
     let (entry, exit) = lead_points(&c, 0.3, 0.3);
     let (entry, exit) = (entry.unwrap(), exit.unwrap());
     assert!(
-        (entry.0 - 1.029_405).abs() < 1e-5 && (entry.1 + 0.298_555).abs() < 1e-5,
+        (entry.0 - 0.7).abs() < 1e-9 && entry.1.abs() < 1e-9,
         "{entry:?}"
     );
     assert!(
-        (exit.0 - 1.029_405).abs() < 1e-5 && (exit.1 - 0.298_555).abs() < 1e-5,
+        (exit.0 - 0.7).abs() < 1e-9 && exit.1.abs() < 1e-9,
         "{exit:?}"
     );
-    // both lie outside the circle, and exactly 0.3 mm from its start point
+    // both lie inside the circle, and exactly 0.3 mm from its start point
     for p in [entry, exit] {
-        assert!(p.0.hypot(p.1) > 1.0, "{p:?}");
+        assert!(p.0.hypot(p.1) < 1.0, "{p:?}");
         assert!(((p.0 - 1.0).hypot(p.1) - 0.3).abs() < 1e-9, "{p:?}");
     }
     let g = gcode_with_leads(&[c], 600.0, 1000, 0.0, 0.3, 0.3).unwrap();
-    assert!(
-        g.contains("\nG0 X1.029 Y-0.299\nM3 S1000\nG1 X1 Y0\n"),
-        "{g}"
-    );
-    assert!(g.ends_with("G1 X1.029 Y0.299\nM5\nM2\n"), "{g}");
+    assert!(g.contains("\nG0 X0.7 Y0\nM3 S1000\nG1 X1 Y0\n"), "{g}");
+    assert!(g.ends_with("G1 X0.7 Y0\nM5\nM2\n"), "{g}");
 }
 
 #[test]
@@ -109,7 +104,7 @@ fn a_zero_lead_writes_the_program_it_wrote_before() {
 
 #[test]
 fn a_path_that_starts_or_ends_with_repeated_points_still_has_a_direction() {
-    // the first two points are the same and so are the last two: the direction comes from the first and the last segment that has a length
+    // the first two points are the same and so are the last two: the direction comes from the segments that have a length
     let path = vec![
         (0.0, 0.0),
         (0.0, 0.0),
@@ -118,18 +113,14 @@ fn a_path_that_starts_or_ends_with_repeated_points_still_has_a_direction() {
         (0.0, 0.0),
         (0.0, 0.0),
     ];
+    // the corner at (0, 0) lies between (1, 0) and (1, 1): half way it goes (0.92388, 0.382683), and 0.5 mm along it is (0.46194, 0.191342)
     let (entry, exit) = lead_points(&path, 0.5, 0.5);
-    let (entry, exit) = (entry.unwrap(), exit.unwrap());
-    assert!(
-        (entry.0 + 0.5).abs() < 1e-12 && entry.1.abs() < 1e-12,
-        "{entry:?}"
-    );
-    // the last segment with a length goes from (1, 1) to (0, 0): the lead-out goes on along it
-    let half_diagonal = -0.5 / 2.0_f64.sqrt();
-    assert!(
-        (exit.0 - half_diagonal).abs() < 1e-12 && (exit.1 - half_diagonal).abs() < 1e-12,
-        "{exit:?}"
-    );
+    for p in [entry.unwrap(), exit.unwrap()] {
+        assert!(
+            (p.0 - 0.461_940).abs() < 1e-5 && (p.1 - 0.191_342).abs() < 1e-5,
+            "{p:?}"
+        );
+    }
     // a path of one point has no direction and no lead
     assert_eq!(
         lead_points(&[(1.0, 1.0), (1.0, 1.0)], 0.5, 0.5),

@@ -243,9 +243,8 @@ fn convert_to_a_dxf_draws_the_reduced_openings_and_never_replaces_a_file_unless_
         "0.1",
         "--overwrite",
     ]);
-    assert_eq!(code, Some(1));
-    assert!(why.contains("of a DXF output"), "{why}");
-    assert!(!nc.exists());
+    assert_eq!(code, Some(0), "{why}");
+    assert!(nc.exists());
     let (code, _, why) = run(&["check", l, "--create"]);
     assert_eq!(code, Some(1));
     assert!(why.contains("options of convert"), "{why}");

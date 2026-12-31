@@ -505,3 +505,43 @@ pub fn narrow_webs_with(openings: &[Opening], rings: &[Ring], min_web_mm: f64) -
     out.sort_by(|a, b| a.first.cmp(&b.first).then(a.second.cmp(&b.second)));
     out
 }
+
+/// The pairs (outer, inner) of openings where one lies wholly inside another: the cut of the outer one takes the inner one with it. The numbers are those of the openings
+/// followed by the polygons, counted from 0.
+pub fn enclosed(openings: &[Opening], rings: &[Ring]) -> Vec<(usize, usize)> {
+    let outlines: Vec<Vec<Pt>> = openings
+        .iter()
+        .map(|o| crate::output::outline(o, 0.0))
+        .chain(rings.iter().cloned())
+        .collect();
+    let boxes: Vec<(f64, f64, f64, f64)> = outlines.iter().map(|r| bounds(r)).collect();
+    let size = |b: &(f64, f64, f64, f64)| (b.2 - b.0) * (b.3 - b.1);
+    let mut order: Vec<usize> = (0..outlines.len()).collect();
+    order.sort_by(|&a, &b| boxes[a].0.total_cmp(&boxes[b].0));
+    let mut found = Vec::new();
+    for (at, &outer) in order.iter().enumerate() {
+        let o = boxes[outer];
+        // the boxes that start inside this one along x, the ones that start where it does among them
+        let first = order.partition_point(|&i| boxes[i].0 < o.0).min(at);
+        for &inner in &order[first..] {
+            let i = boxes[inner];
+            if i.0 > o.2 {
+                break;
+            }
+            if inner != outer
+                && i.0 > o.0
+                && i.1 > o.1
+                && i.2 < o.2
+                && i.3 < o.3
+                && size(&i) < size(&o)
+                && outlines[inner]
+                    .iter()
+                    .all(|&p| crate::output::inside(p, &outlines[outer]))
+            {
+                found.push((outer, inner));
+            }
+        }
+    }
+    found.sort_unstable();
+    found
+}

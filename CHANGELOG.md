@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The leads are inside the opening:** the lead-in and the lead-out were cut on the sheet that stays, outside the opening. They now leave the first point of the contour along the halving of its corner, into the part that falls away, and never go past its middle.
+- **A drawing that may be cut short or has no unit is no longer taken as good:** `check` does not pass it and `convert` writes it only with `--force`.
+- **An opening inside another one is found:** it is warned about, `check` fails and `convert` and the window write it only when asked to.
+- **A layer that says it is not paste is not turned into a stencil unasked**, and a paste layer whose side does not agree with `--mirror` is warned about.
+- **Files are no longer written over:** a file that is not a program of this tool is replaced only with `--overwrite`, a layer or drill file of a board never, and the temporary file of a write has a name of its own.
+- **The window no longer carries "write anyway" and the mirror to the next layer**, nor the kerf of one sheet of the crib to another that has none.
+
 ### Changed
 
 - **Pictures of the README:** taken again with the current window of the program.

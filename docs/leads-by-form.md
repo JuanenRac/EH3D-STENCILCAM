@@ -1,7 +1,8 @@
 # Lead-in and lead-out by form
 
-The G-code of `eh3d-stencilcam convert` enters each contour along a straight line tangent to its first segment (the lead-in) and leaves it along the prolongation of its last one (the
-lead-out). The length of both can depend on the form of the opening.
+The G-code of `eh3d-stencilcam convert` starts each contour with a straight line (the lead-in) and ends it with another (the lead-out). Both lie inside the opening, on the part that
+falls away: they run from the first point of the contour along the line that halves its corner, and never past the middle of the opening on that line. The length of both can depend on
+the form of the opening.
 
 ## Which length an opening gets
 
@@ -32,12 +33,11 @@ error that names the key and its line (file) or the option (command line). The p
 
 ## Worked values
 
-A rectangle of 1 x 0.5 mm centred at (2, 2) with sharp corners starts at its upper right corner (2.5, 2.25); its first side runs towards -x and its last one comes up into the start.
-With a rectangular lead-in of 0.5 mm and a lead-out of 0.1 mm the head goes to (3, 2.25), the laser is switched on, the lead-in goes to (2.5, 2.25), the contour is cut, and the
-lead-out ends at (2.5, 2.35).
+A rectangle of 1 x 0.5 mm centred at (2, 2) with sharp corners starts at its upper right corner (2.5, 2.25). The corner is halved towards (-0.707, -0.707), and the middle of the
+opening on that line is 0.354 mm away. With a rectangular lead-in of 0.5 mm the lead-in is cut short there, at (2.25, 2); the laser is switched on, the lead-in goes to (2.5, 2.25), the
+contour is cut, and a lead-out of 0.1 mm ends at (2.429, 2.179).
 
-A circle of 1 mm across centred at (8, 2) starts at (8.5, 2). Its first chord leaves in the direction (-sin 5.625 degrees, cos 5.625 degrees) = (-0.098017, 0.995185) and its last one comes
-up into the start with (0.098017, 0.995185). With a round lead-in of 0.2 mm and a lead-out of 0.45 mm the lead-in starts at (8.5 + 0.2 x 0.098017, 2 - 0.2 x 0.995185) = (8.520, 1.801) and
-the lead-out ends at (8.5 + 0.45 x 0.098017, 2 + 0.45 x 0.995185) = (8.544, 2.448).
+A circle of 1 mm across centred at (8, 2) starts at (8.5, 2), and its corner is halved towards the centre. With a round lead-in of 0.2 mm the lead-in starts at (8.3, 2), and a lead-out of
+0.45 mm ends at (8.05, 2).
 
 The estimate of the time (`--rapid`) counts the length of the lead of each opening, so it changes with these settings.

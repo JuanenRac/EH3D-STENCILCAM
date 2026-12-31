@@ -121,27 +121,35 @@ fn the_window_writes_the_program_of_the_command_with_every_value_of_the_cut() {
 }
 
 #[test]
-fn a_lead_outside_the_bed_stops_the_command_and_the_window_but_not_a_plot() {
+fn the_leads_stay_inside_a_bed_that_holds_the_contours() {
     let dir = tempfile::tempdir().unwrap();
-    // at the origin 0,0 the contours are inside and the lead-ins and lead-outs are not
+    // at the origin 0,0 the contours touch the edge of the bed, and the leads are inside the openings
     let options = ["--origin", "0,0", "--bed", "400,300"];
-    let out = dir.path().join("c.nc");
-    let run = convert(&out, &options);
-    assert!(!run.status.success());
-    let said = String::from_utf8_lossy(&run.stderr);
-    assert!(said.contains("outside the bed"), "{said}");
-    assert!(!out.exists());
-
     let values = [
         ("origin_x", "0"),
         ("origin_y", "0"),
         ("bed_width", "400"),
         ("bed_height", "300"),
     ];
-    let mut w = window(&values);
+    same_program("c.nc", &values, &options);
+
+    // a bed too small for the contours is still refused by both
+    let out = dir.path().join("c.nc");
+    let run = convert(&out, &["--origin", "0,0", "--bed", "1,1"]);
+    assert!(!run.status.success());
+    let said = String::from_utf8_lossy(&run.stderr);
+    assert!(said.contains("outside the bed"), "{said}");
+    assert!(!out.exists());
+    let small = [
+        ("origin_x", "0"),
+        ("origin_y", "0"),
+        ("bed_width", "1"),
+        ("bed_height", "1"),
+    ];
+    let mut w = window(&small);
     assert!(!w.export(&out));
     assert!(
-        matches!(w.status, Status::OutsideBed { x, y, .. } if x < 0.0 || y < 0.0),
+        matches!(w.status, Status::OutsideBed { .. }),
         "{:?}",
         w.status
     );
@@ -149,7 +157,7 @@ fn a_lead_outside_the_bed_stops_the_command_and_the_window_but_not_a_plot() {
     assert!(w
         .status
         .text(Lang::En)
-        .contains("outside the bed of 400 x 300 mm"));
+        .contains("outside the bed of 1 x 1 mm"));
     assert!(!out.exists());
 
     // a plot has no leads, and neither has G-code with its leads at 0
@@ -182,21 +190,16 @@ fn the_bed_counts_where_a_lead_starts_and_ends() {
         (1.0, 1.0),
     ]];
     let inside = FormLeads::uniform(1.0, 1.0);
+    // the leads go into the square, however long they are: a bed that holds it holds them
+    for leads in [&inside, &FormLeads::uniform(5.0, 5.0)] {
+        assert_eq!(
+            outside_bed_with_leads(&square, &[], leads, (2.0, 2.0)),
+            None
+        );
+    }
     assert_eq!(
-        outside_bed_with_leads(&square, &[], &inside, (3.0, 3.0)),
-        None
-    );
-    // the lead-in starts before the first point, along the first side
-    let long_in = FormLeads::uniform(1.5, 0.0);
-    assert_eq!(
-        outside_bed_with_leads(&square, &[], &long_in, (3.0, 3.0)),
-        Some((-0.5, 1.0))
-    );
-    // the lead-out goes on after the last point, along the last side
-    let long_out = FormLeads::uniform(0.0, 1.5);
-    assert_eq!(
-        outside_bed_with_leads(&square, &[], &long_out, (3.0, 3.0)),
-        Some((1.0, -0.5))
+        outside_bed_with_leads(&square, &[], &inside, (1.8, 1.8)),
+        Some((2.0, 1.0))
     );
     assert_eq!(
         outside_bed_with_leads(&square, &[], &FormLeads::uniform(0.0, 0.0), (2.0, 2.0)),

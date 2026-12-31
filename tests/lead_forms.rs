@@ -59,9 +59,9 @@ fn leads() -> FormLeads {
 
 const HEAD: &str = "G21\nG90\nF600\n";
 /// The cut of the near rectangle with a round lead-in of 0.2 and a round lead-out of 0.4.
-const NEAR_ROUND: &str = "G0 X1.2 Y0.5\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X1 Y0.9\nM5\n";
+const NEAR_ROUND: &str = "G0 X0.859 Y0.359\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.717 Y0.217\nM5\n";
 /// The cut of the far rectangle with a rectangular lead-in of 0.5 and lead-out of 0.1.
-const FAR_RECT: &str = "G0 X11.5 Y0.5\nM3 S1000\nG1 X11 Y0.5\nG1 X9 Y0.5\nG1 X9 Y-0.5\nG1 X11 Y-0.5\nG1 X11 Y0.5\nG1 X11 Y0.6\nM5\n";
+const FAR_RECT: &str = "G0 X10.646 Y0.146\nM3 S1000\nG1 X11 Y0.5\nG1 X9 Y0.5\nG1 X9 Y-0.5\nG1 X11 Y-0.5\nG1 X11 Y0.5\nG1 X10.929 Y0.429\nM5\n";
 
 #[test]
 fn each_path_gets_the_leads_of_its_form() {
@@ -104,7 +104,7 @@ fn an_obround_opening_uses_the_general_leads() {
         gcode_with_leads(&[rectangle()], 600.0, 1000, 0.0, 0.3, 0.3).unwrap()
     );
     assert!(
-        g.contains("G0 X1.3 Y0.5\n") && g.contains("G1 X1 Y0.8\nM5\n"),
+        g.contains("G0 X0.788 Y0.288\n") && g.contains("G1 X0.788 Y0.288\nM5\n"),
         "{g}"
     );
 }
@@ -137,15 +137,12 @@ fn the_same_leads_for_every_form_write_the_program_of_before() {
 }
 
 #[test]
-fn a_circle_has_its_round_leads_tangent_to_its_chords() {
-    // a lead-in of 0.2 behind (1, 0): (1 + 0.2 * 0.098017, -0.2 * 0.995185) = (1.019603, -0.199037); a lead-out of 0.4 beyond it: (1.039207, 0.398074)
+fn a_circle_has_its_round_leads_inside_it() {
+    // from (1, 0) towards the centre: a lead-in of 0.2 starts at (0.8, 0) and a lead-out of 0.4 ends at (0.6, 0)
     let c = outline(&opening(Form::Round, 2.0, 2.0), 0.0);
     let g = gcode_with_form_leads(&[c], &[Form::Round], 600.0, 1000, 0.0, &leads()).unwrap();
-    assert!(
-        g.contains("\nG0 X1.02 Y-0.199\nM3 S1000\nG1 X1 Y0\n"),
-        "{g}"
-    );
-    assert!(g.ends_with("G1 X1.039 Y0.398\nM5\nM2\n"), "{g}");
+    assert!(g.contains("\nG0 X0.8 Y0\nM3 S1000\nG1 X1 Y0\n"), "{g}");
+    assert!(g.ends_with("G1 X0.6 Y0\nM5\nM2\n"), "{g}");
 }
 
 #[test]
@@ -216,7 +213,7 @@ fn the_forms_of_the_openings_are_listed_in_order() {
 #[test]
 fn the_time_counts_the_leads_of_each_form() {
     // cutting: the near rectangle 0.2 + 6 + 0.4 = 6.6 mm and the far one 0.5 + 6 + 0.1 = 6.6 mm, 13.2 mm at 600 mm/min = 1.32 s; waiting: 2 s twice = 4 s; travelling at
-    // 3000 mm/min: the origin to (1.2, 0.5) is 1.3 mm and the end of the first lead-out (1, 0.9) to (11.5, 0.5) is hypot(10.5, 0.4) = 10.507616 mm, 11.807616 mm = 0.236152 s
+    // 3000 mm/min: from the origin to the first lead-in (0.858579, 0.358579) and from the end of the first lead-out (0.717157, 0.217157) to (10.646447, 0.146447): 0.217200 s
     let t = estimate_time_with_forms(
         &[rectangle(), far_rectangle()],
         &[Form::Round, Form::Rectangle],
@@ -228,7 +225,7 @@ fn the_time_counts_the_leads_of_each_form() {
     .unwrap();
     assert!((t.cutting_s - 1.32).abs() < 1e-9, "{t:?}");
     assert!((t.waiting_s - 4.0).abs() < 1e-12, "{t:?}");
-    assert!((t.rapid_s - 0.236_152_325_7).abs() < 1e-9, "{t:?}");
+    assert!((t.rapid_s - 0.217_199_808_3).abs() < 1e-9, "{t:?}");
     // the same leads for every form give the estimate of before
     let paths = [rectangle(), far_rectangle()];
     let before = estimate_time(&paths, 600.0, 2.0, (0.3, 0.25), 3000.0).unwrap();
@@ -376,7 +373,7 @@ const RECT_REST: &str = "G1 X1.5 Y2.25\nG1 X1.5 Y1.75\nG1 X2.5 Y1.75\nG1 X2.5 Y2
 #[test]
 fn the_command_line_gives_each_form_its_leads() {
     let dir = scratch("options");
-    // the rectangle 0.5 in and 0.1 out: (3, 2.25) and (2.5, 2.35); the circle 0.2 in and 0.45 out behind and beyond (8.5, 2): (8.520, 1.801) and (8.544, 2.448)
+    // the rectangle 0.5 in and 0.1 out: (2.25, 2) (cut short at the middle) and (2.429, 2.179); the circle 0.2 in and 0.45 out from (8.5, 2) towards the centre: (8.3, 2) and (8.05, 2)
     let g = convert(
         &dir,
         "both.nc",
@@ -394,12 +391,12 @@ fn the_command_line_gives_each_form_its_leads() {
     .unwrap();
     assert!(
         g.contains(&format!(
-            "G0 X3 Y2.25\nM3 S1000\n{RECT_CUT}G1 X2.5 Y2.35\nM5\n"
+            "G0 X2.25 Y2\nM3 S1000\n{RECT_CUT}G1 X2.429 Y2.179\nM5\n"
         )),
         "{g}"
     );
-    assert!(g.contains("G0 X8.52 Y1.801\nM3 S1000\nG1 X8.5 Y2\n"), "{g}");
-    assert!(g.contains("G1 X8.544 Y2.448\nM5\nM2\n"), "{g}");
+    assert!(g.contains("G0 X8.3 Y2\nM3 S1000\nG1 X8.5 Y2\n"), "{g}");
+    assert!(g.contains("G1 X8.05 Y2\nM5\nM2\n"), "{g}");
     // the round ones alone: the rectangle keeps the general 0.3
     let g = convert(
         &dir,
@@ -409,11 +406,11 @@ fn the_command_line_gives_each_form_its_leads() {
     .unwrap();
     assert!(
         g.contains(&format!(
-            "G0 X2.8 Y2.25\nM3 S1000\n{RECT_CUT}G1 X2.5 Y2.55\nM5\n"
+            "G0 X2.288 Y2.038\nM3 S1000\n{RECT_CUT}G1 X2.288 Y2.038\nM5\n"
         )),
         "{g}"
     );
-    assert!(g.contains("G0 X8.52 Y1.801\n"), "{g}");
+    assert!(g.contains("G0 X8.3 Y2\n"), "{g}");
     // the general options reach a form that has none of its own
     let g = convert(
         &dir,
@@ -423,12 +420,12 @@ fn the_command_line_gives_each_form_its_leads() {
     .unwrap();
     assert!(
         g.contains(&format!(
-            "G0 X2.7 Y2.25\nM3 S1000\n{RECT_CUT}G1 X2.5 Y2.7\nM5\n"
+            "G0 X2.359 Y2.109\nM3 S1000\n{RECT_CUT}G1 X2.25 Y2\nM5\n"
         )),
         "{g}"
     );
     assert!(
-        g.contains("G0 X8.52 Y1.801\n") && g.contains("G1 X8.544 Y2.448\n"),
+        g.contains("G0 X8.3 Y2\n") && g.contains("G1 X8.05 Y2\n"),
         "{g}"
     );
     // no lead for the rectangle: it starts at its first point and has no lead-out
@@ -454,12 +451,12 @@ fn the_settings_file_gives_the_leads_of_the_forms_and_the_options_win() {
     let g = convert(&dir, "file.nc", &["--config", c]).unwrap();
     assert!(
         g.contains(&format!(
-            "G0 X3 Y2.25\nM3 S1000\n{RECT_CUT}G1 X2.5 Y2.35\nM5\n"
+            "G0 X2.25 Y2\nM3 S1000\n{RECT_CUT}G1 X2.429 Y2.179\nM5\n"
         )),
         "{g}"
     );
     // the circle has none of its own: the general 0.3
-    assert!(g.contains("G0 X8.529 Y1.701\n"), "{g}");
+    assert!(g.contains("G0 X8.2 Y2\n"), "{g}");
     // the option wins over the key of the file; the general option does not override a key of its own
     let g = convert(
         &dir,
@@ -469,7 +466,7 @@ fn the_settings_file_gives_the_leads_of_the_forms_and_the_options_win() {
     .unwrap();
     assert!(
         g.contains(&format!(
-            "G0 X2.5 Y2.25\nM3 S1000\n{RECT_REST}G1 X2.5 Y2.35\nM5\n"
+            "G0 X2.5 Y2.25\nM3 S1000\n{RECT_REST}G1 X2.429 Y2.179\nM5\n"
         )),
         "{g}"
     );
