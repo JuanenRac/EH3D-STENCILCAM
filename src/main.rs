@@ -485,11 +485,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     // the output may not be the layer: the Gerber file would be overwritten with the G-code
     if cmd == "convert" {
         if let Some(out) = args.get(1) {
-            if output_kind(out).is_none() {
-                return Err(format!(
-                    "{out}: unknown kind of output; name it .nc, .ngc, .gcode, .gc, .tap, .cnc or .txt for G-code, .plt, .hpgl, .hp or .hgl for a plot, .dxf for a drawing"
-                ));
-            }
             let same_as = |other: &str| match (
                 std::path::Path::new(out).canonicalize(),
                 std::path::Path::new(other).canonicalize(),
@@ -513,6 +508,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             if read_files.iter().any(|f| same_as(f)) {
                 return Err(format!(
                     "{out}: the output file is also an input of this run; write the stencil to a new file"
+                ));
+            }
+            if output_kind(out).is_none() {
+                return Err(format!(
+                    "{out}: unknown kind of output; name it .nc, .ngc, .gcode, .gc, .tap, .cnc or .txt for G-code, .plt, .hpgl, .hp or .hgl for a plot, .dxf for a drawing"
                 ));
             }
         }
