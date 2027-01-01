@@ -594,7 +594,8 @@ fn the_gcode_has_one_laser_burst_per_path_and_never_cuts_with_the_laser_off() {
         }
     }
     assert!(!on, "the laser is off at the end");
-    assert_eq!(gcode(&[], 600.0, 1000).unwrap(), "G21\nG90\nF600\nM2\n");
+    // with nothing to cut the laser is still switched off
+    assert_eq!(gcode(&[], 600.0, 1000).unwrap(), "G21\nG90\nF600\nM5\nM2\n");
 }
 
 #[test]
