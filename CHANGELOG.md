@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **Build:** the program builds again with the current layer composition of the gerber viewer library; the limit of edges of one cut, which has no setting here, keeps the value of the library.
 - **Spanish:** one word, «abertura», for an opening in all the messages.
 - **The window opens drawings:** a `.dxf` file is read as `convert` reads it (before, it was read as a Gerber layer and refused). A drawing that may be cut short or does not say its unit is not written unless the box to write anyway is ticked.
 
