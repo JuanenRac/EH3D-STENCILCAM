@@ -9,7 +9,7 @@
 
 use crate::config;
 use crate::crib::{sheet_from_file, sheets_from_file, SheetSpec};
-use crate::dxf_in::is_drawing;
+use crate::dxf_in::{drawing_doubts, from_dxf_rules, is_drawing};
 use crate::dxf_out;
 use crate::eh3dfile;
 use crate::lang::{fill, Lang, Msg};
@@ -34,10 +34,10 @@ use eh3d_project::suiteview;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The extensions of the files the window offers to open as a Gerber layer.
-pub const LAYER_EXTENSIONS: [&str; 15] = [
+/// The extensions of the files the window offers to open: a Gerber layer, a drawing or a project.
+pub const LAYER_EXTENSIONS: [&str; 16] = [
     "gtp", "gbp", "gbr", "ger", "pho", "art", "gtl", "gbl", "gts", "gbs", "gto", "gbo", "gko",
-    "gm1", "eh3d",
+    "gm1", "dxf", "eh3d",
 ];
 /// The extensions of a table of sheets.
 pub const TABLE_EXTENSIONS: [&str; 1] = ["csv"];
@@ -1787,6 +1787,30 @@ pub fn paste_from_bytes_with(
     rules: &ShapeRules,
 ) -> Result<Layer, String> {
     let name = name.to_string();
+    // a drawing (.dxf) is read as `convert` reads it
+    if is_drawing(&name) {
+        let text = String::from_utf8_lossy(&bytes);
+        let (openings, polygons, notes) = from_dxf_rules(&text, rules.polygon_openings)
+            .map_err(|e| format!("{name}: {e}"))?;
+        let doubtful = drawing_doubts(&text).is_some();
+        if openings.is_empty() && polygons.is_empty() {
+            return Err(format!("{name}: has no pads to turn into openings"));
+        }
+        return Ok(Layer {
+            path: path.to_path_buf(),
+            name,
+            bytes,
+            openings,
+            polygons,
+            notes,
+            approximated: Vec::new(),
+            reader_notes: Vec::new(),
+            job: None,
+            doubtful,
+            other_function: None,
+            bottom: None,
+        });
+    }
     let max_bytes = eh3d_parser_gerber::InputLimits::default().max_bytes;
     let reading = read_layer(&bytes, max_bytes, &[]).map_err(|e| format!("{name}: {e}"))?;
     let shaped = from_gerber_rules(
