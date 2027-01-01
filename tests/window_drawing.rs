@@ -24,5 +24,9 @@ fn the_window_opens_a_drawing() {
     assert!(window.open(&drawing), "{:?}", window.status);
     let layer = window.layer.as_ref().expect("the drawing is open");
     assert_eq!(layer.openings.len(), 1);
-    assert!(!layer.doubtful && layer.notes.is_empty(), "{:?}", layer.notes);
+    assert!(
+        !layer.doubtful && layer.notes.is_empty(),
+        "{:?}",
+        layer.notes
+    );
 }

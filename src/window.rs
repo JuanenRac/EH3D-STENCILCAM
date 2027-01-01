@@ -1790,8 +1790,8 @@ pub fn paste_from_bytes_with(
     // a drawing (.dxf) is read as `convert` reads it
     if is_drawing(&name) {
         let text = String::from_utf8_lossy(&bytes);
-        let (openings, polygons, notes) = from_dxf_rules(&text, rules.polygon_openings)
-            .map_err(|e| format!("{name}: {e}"))?;
+        let (openings, polygons, notes) =
+            from_dxf_rules(&text, rules.polygon_openings).map_err(|e| format!("{name}: {e}"))?;
         let doubtful = drawing_doubts(&text).is_some();
         if openings.is_empty() && polygons.is_empty() {
             return Err(format!("{name}: has no pads to turn into openings"));
