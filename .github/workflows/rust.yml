@@ -1,17 +1,14 @@
 name: EH3D Rust CI
 
 on:
+  # the READMEs and docs/ are checked by the tests (tests/reqs.rs, tests/readme.rs), so a change of them is tested too
   push:
     branches: [main]
     paths-ignore:
-      - "**.md"
       - "images/**"
-      - "docs/**"
   pull_request:
     paths-ignore:
-      - "**.md"
       - "images/**"
-      - "docs/**"
   workflow_dispatch:
 
 concurrency:

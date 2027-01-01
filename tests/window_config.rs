@@ -54,6 +54,52 @@ fn set(w: &mut Window, key: &str, text: &str) {
 const EVERY_VALUE: &str = "lead_in_mm = 0.5\nlead_out_mm = 0.2\nlead_in_round_mm = 0.4\nlead_out_round_mm = 0\nlead_in_rect_mm = 0.1\nlead_out_rect_mm = 0.6\nlaser_wait_s = 0.25\nrapid_mm_min = 3000\nfeed_mm_min = 450\nsmax = 800\npasses = 3\nmin_web_mm = 0.5\nmin_aspect = 2\nmin_area = 0.7\nregion_fit_percent = 5\n";
 
 #[test]
+fn the_language_of_the_settings_file_is_the_language_of_the_window() {
+    let dir = tempfile::tempdir().unwrap();
+    for lang in Lang::ALL {
+        let cfg = file(
+            dir.path(),
+            "stencil.cfg",
+            &format!("language = {}\n", lang.code()),
+        );
+        let mut w = Window::new(Lang::En);
+        assert!(w.load_config(&cfg), "{:?}", w.status);
+        assert_eq!(w.lang, lang);
+    }
+    // with no choice the window keeps the language it has
+    let cfg = file(dir.path(), "stencil.cfg", "language = auto\n");
+    let mut w = Window::new(Lang::Ja);
+    assert!(w.load_config(&cfg), "{:?}", w.status);
+    assert_eq!(w.lang, Lang::Ja);
+}
+
+#[test]
+fn a_language_that_is_not_one_of_the_eight_is_refused_with_its_line() {
+    use eh3d_stencilcam::config::{language_choice, parse};
+    for bad in ["language = xx", "language = spanish", "language ="] {
+        assert!(parse(bad).unwrap_err().starts_with("line 1:"), "{bad}");
+        assert!(
+            language_choice(bad).unwrap_err().starts_with("line 1:"),
+            "{bad}"
+        );
+    }
+    assert_eq!(parse("language = PT").unwrap().language, Some(Lang::Pt));
+    assert_eq!(language_choice("# language = es\n").unwrap(), None);
+}
+
+#[test]
+fn the_reason_a_settings_file_is_refused_is_said_in_the_language_of_the_window() {
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = file(dir.path(), "stencil.cfg", "smax = 1.5\n");
+    let mut w = Window::new(Lang::Es);
+    assert!(!w.load_config(&cfg));
+    let said = w.status.text(Lang::Es);
+    assert!(said.contains("debe ser un número entero"), "{said}");
+    assert!(said.contains("stencil.cfg: línea 1:"), "{said}");
+    assert!(w.status.text(Lang::En).contains("must be a whole number"));
+}
+
+#[test]
 fn the_window_writes_what_the_command_writes_with_the_same_settings_file() {
     let dir = tempfile::tempdir().unwrap();
     let cfg = file(dir.path(), "stencil.cfg", EVERY_VALUE);

@@ -9,6 +9,29 @@ use crate::openings::{adjusted, Form, Opening};
 use crate::profile::Profile;
 use eh3d_parser_gcode::emit::number;
 
+/// What `convert` and the window write, chosen by the end of the name of the output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputKind {
+    Gcode,
+    Plot,
+    Drawing,
+}
+
+/// The kind of program that `name` asks for; `None` for an end of a name that is not one of a program or a drawing. A name with no end is G-code.
+pub fn output_kind(name: &str) -> Option<OutputKind> {
+    let end = std::path::Path::new(name)
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    match end.as_deref() {
+        None | Some("nc" | "ngc" | "gcode" | "gc" | "tap" | "cnc" | "txt") => {
+            Some(OutputKind::Gcode)
+        }
+        Some("plt" | "hpgl" | "hp" | "hgl") => Some(OutputKind::Plot),
+        Some("dxf") => Some(OutputKind::Drawing),
+        Some(_) => None,
+    }
+}
+
 /// Segments of a quarter of a circle.
 const QUARTER: usize = 8;
 
@@ -441,10 +464,12 @@ fn write_gcode(
             "the feed is {feed_mm_min}: it must be from 0 to {feed_high} mm/min"
         ));
     }
+    // the laser is switched off before the first move: it may have been left on by what ran before
     let mut g = format!(
         "G21
 G90
 F{}
+M5
 ",
         number(feed_mm_min)?
     );

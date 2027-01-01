@@ -16,8 +16,8 @@ use crate::lang::{fill, Lang, Msg};
 use crate::layer::{read_layer, read_layer_file};
 use crate::layout::Layout;
 use crate::openings::{
-    deduplicated, from_gerber_rules, ratios, shrunk, weak_with, Limits, NarrowWeb, Opening, Ratios,
-    ShapeRules,
+    cut_larger, deduplicated, from_gerber_rules, ratios, shrunk, weak_with, Limits, NarrowWeb,
+    Opening, Ratios, ShapeRules,
 };
 use crate::output::{
     duration_text, estimate_time_with_forms, forms, gcode_with_form_leads, hpgl, move_to_origin,
@@ -25,6 +25,7 @@ use crate::output::{
 };
 use crate::polygon::{self, Ring};
 use crate::profile::{Material, Profile};
+use crate::reasons;
 use crate::viewport::Viewport;
 use eh3d_parser_gcode::emit::{header, sha256_hex, Header};
 use eh3d_project::manufacturing::{self as suite, JobFile};
@@ -288,16 +289,17 @@ impl Status {
             }
             Status::Exported { file } => fill(Msg::Exported.tr(lang), &[file.as_str()]),
             Status::NoLayer => Msg::NoLayer.tr(lang).to_string(),
-            Status::Failed(why) => fill(Msg::Failed.tr(lang), &[why.as_str()]),
+            Status::Failed(why) => fill(Msg::Failed.tr(lang), &[reasons::say(why, lang).as_str()]),
             Status::Incomplete(n) => fill(Msg::Incomplete.tr(lang), &[n.to_string().as_str()]),
             Status::Doubtful => Msg::DoubtfulBlocked.tr(lang).to_string(),
             Status::NotPaste(function) => fill(Msg::NotPasteBlocked.tr(lang), &[function.as_str()]),
             Status::Enclosed(n) => fill(Msg::EnclosedBlocked.tr(lang), &[n.to_string().as_str()]),
             Status::FileNotOurs { file } => fill(Msg::FileNotOurs.tr(lang), &[file.as_str()]),
             Status::Weak(n) => fill(Msg::Weak.tr(lang), &[n.to_string().as_str()]),
-            Status::BadValue { label, why } => {
-                fill(Msg::BadValue.tr(lang), &[label.tr(lang), why.as_str()])
-            }
+            Status::BadValue { label, why } => fill(
+                Msg::BadValue.tr(lang),
+                &[label.tr(lang), reasons::say(why, lang).as_str()],
+            ),
             Status::SameFile => Msg::SameFile.tr(lang).to_string(),
             Status::OutsideBed {
                 x,
@@ -462,6 +464,8 @@ pub struct Window {
     pub changed: Option<PathBuf>,
     /// The mark of the project when it was read or written here: what another program saved since then is not written over.
     seen: Option<String>,
+    /// The copy of the project that waits for the answer of the person, with the project and the mark to go back to.
+    copy_asked: Option<(PathBuf, PathBuf, Option<String>)>,
     /// The settings in force: those of the settings file that was read, the defaults of the command otherwise.
     pub config: config::Settings,
     /// The name of the settings file that was read.
@@ -474,6 +478,13 @@ pub struct Window {
     pub estimate: Option<String>,
     /// The settings file and the tables that were read: none of them may be written over.
     read_files: Vec<PathBuf>,
+}
+
+impl Drop for Window {
+    /// The program is closed while the question about a copy waits: the copy was never agreed to, so it is not left behind.
+    fn drop(&mut self) {
+        self.undo_copy();
+    }
 }
 
 impl Window {
@@ -502,6 +513,7 @@ impl Window {
             pending: None,
             changed: None,
             seen: None,
+            copy_asked: None,
             config: config::Settings::default(),
             config_file: None,
             webs: Vec::new(),
@@ -524,7 +536,7 @@ impl Window {
                 .filter(|v| v.is_finite())
                 .ok_or_else(|| Status::BadValue {
                     label: f.label,
-                    why: format!("'{}' is not a number", f.text.trim()),
+                    why: fill(Msg::NotANumber.tr(self.lang), &[f.text.trim()]),
                 })?;
             match f.key {
                 "thickness_mm" => p.thickness_mm = v,
@@ -539,10 +551,10 @@ impl Window {
             p.reduction_mm = s.reduction_mm;
         }
         p.validate().map_err(Status::Failed)?;
-        if !(1.0..=100_000.0).contains(&smax) {
+        if !(1.0..=100_000.0).contains(&smax) || smax.fract() != 0.0 {
             return Err(Status::BadValue {
                 label: Msg::LaserPower,
-                why: format!("{smax} must be from 1 to 100000"),
+                why: fill(Msg::PowerRange.tr(self.lang), &[smax.to_string().as_str()]),
             });
         }
         Ok((p, feed, smax as u32))
@@ -581,9 +593,9 @@ impl Window {
                 .ok_or_else(|| Status::BadValue {
                     label,
                     why: if text.is_empty() {
-                        "give both values or leave both empty".to_string()
+                        Msg::BothOrNone.tr(self.lang).to_string()
                     } else {
-                        format!("'{text}' is not a number")
+                        fill(Msg::NotANumber.tr(self.lang), &[text])
                     },
                 })
         };
@@ -627,7 +639,7 @@ impl Window {
         if bed.is_some_and(|b| b.0 <= 0.0 || b.1 <= 0.0) {
             return Err(Status::BadValue {
                 label: Msg::BedWidth,
-                why: "the bed needs a width and a height above 0".to_string(),
+                why: Msg::BedSize.tr(self.lang).to_string(),
             });
         }
         Ok(CutOptions {
@@ -755,6 +767,9 @@ impl Window {
                 self.fields[k].text = value;
             }
         }
+        if let Some(lang) = settings.language {
+            self.lang = lang;
+        }
         self.config = settings;
         self.config_file = Some(name_of(path));
         self.read_files.push(path.to_path_buf());
@@ -768,6 +783,7 @@ impl Window {
         self.estimate = None;
         let file = name_of(path);
         if layer.is_some() {
+            self.clear_drawing();
             self.layer = layer;
             self.update();
             if matches!(self.status, Status::Computed { .. }) {
@@ -1004,6 +1020,7 @@ impl Window {
         });
         match read {
             Ok((mark, layers, state)) => {
+                self.undo_copy();
                 let before = (self.project.take(), std::mem::take(&mut self.job_layers));
                 self.project = Some(path.to_path_buf());
                 self.job_layers = layers;
@@ -1035,6 +1052,7 @@ impl Window {
 
     /// Works with the paste layer of the job at `index` (the top and the bottom side are two layers).
     pub fn choose_job_layer(&mut self, index: usize) -> bool {
+        self.undo_copy();
         let (Some(project), Some(file)) = (&self.project, self.job_layers.get(index)) else {
             return false;
         };
@@ -1048,6 +1066,7 @@ impl Window {
                 let rel = |l: &Layer| l.job.as_ref().map(|j| j.rel.clone());
                 if self.layer.as_ref().and_then(rel) != rel(&layer) {
                     self.forget_choices();
+                    self.clear_drawing();
                 }
                 self.layer = Some(layer);
                 self.update();
@@ -1142,7 +1161,12 @@ impl Window {
         let before = self.seen.clone();
         self.project = Some(target.clone());
         self.seen = Self::mark_of(&target);
-        if self.save_project() || self.pending.is_some() {
+        if self.save_project() {
+            return true;
+        }
+        if self.pending.is_some() {
+            // the copy stays only if the person agrees
+            self.copy_asked = Some((target, from, before));
             return true;
         }
         // a copy that could not be written to is not left behind
@@ -1180,12 +1204,22 @@ impl Window {
 
     /// The person agreed: the stencil is written. Nothing happens when nothing was asked.
     pub fn confirm_save(&mut self) -> bool {
-        self.pending.take().is_some() && self.write_project()
+        if self.pending.take().is_none() {
+            return false;
+        }
+        let written = self.write_project();
+        if written {
+            self.copy_asked = None;
+        } else {
+            self.undo_copy();
+        }
+        written
     }
 
     /// The person did not agree: the project stays as it is.
     pub fn cancel_save(&mut self) {
         self.pending = None;
+        self.undo_copy();
     }
 
     /// Makes the G-code of the layer of the job and keeps it in the branch `stencilcam/` of the project. What stops an export stops this too.
@@ -1251,6 +1285,7 @@ impl Window {
         }
         match read_paste_layer_with(path, self.lang, &self.config.shape_rules()) {
             Ok(layer) => {
+                self.undo_copy();
                 self.project = None;
                 self.job_layers.clear();
                 self.notices.clear();
@@ -1258,6 +1293,7 @@ impl Window {
                 self.changed = None;
                 self.seen = None;
                 self.forget_choices();
+                self.clear_drawing();
                 self.layer = Some(layer);
                 self.update();
                 true
@@ -1266,6 +1302,26 @@ impl Window {
                 self.status = Status::Failed(why);
                 false
             }
+        }
+    }
+
+    /// Forgets the drawing of the layer that was open: a value that is not valid must not leave it on the screen for another one.
+    fn clear_drawing(&mut self) {
+        self.openings.clear();
+        self.polygons.clear();
+        self.cuts.clear();
+        self.weak.clear();
+        self.ratios.clear();
+        self.duplicates = 0;
+    }
+
+    /// A copy made to keep the stencil, whose question was not answered with yes, is removed and the window goes back to the project.
+    fn undo_copy(&mut self) {
+        if let Some((copy, from, seen)) = self.copy_asked.take() {
+            let _ = fs::remove_file(copy);
+            self.project = Some(from);
+            self.seen = seen;
+            self.changed = None;
         }
     }
 
@@ -1279,6 +1335,9 @@ impl Window {
 
     /// What stops the stencil being written: parts of the layer that are not openings, or openings that will not release the paste. The box "write anyway" lifts it.
     fn blocker(&self) -> Option<Status> {
+        if self.layer.as_ref().is_some_and(|l| cut_larger(&l.notes)) {
+            return Some(Status::Failed(Msg::ClearNotCut.tr(self.lang).to_string()));
+        }
         if self.force {
             return None;
         }
@@ -1523,6 +1582,13 @@ impl Window {
             self.status = Status::InputFile;
             return false;
         }
+        if crate::output::output_kind(&out.to_string_lossy()).is_none() {
+            self.status = Status::Failed(fill(
+                Msg::UnknownOutput.tr(self.lang),
+                &[out.display().to_string().as_str()],
+            ));
+            return false;
+        }
         if crate::output::is_board_file(out) {
             self.status = Status::FileNotOurs {
                 file: out.display().to_string(),
@@ -1555,9 +1621,8 @@ impl Window {
             .as_ref()
             .map(|l| (l.name.clone(), sha256_hex(&l.bytes)))
             .unwrap_or_default();
-        let is_plot = out
-            .extension()
-            .is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("plt"));
+        let is_plot = crate::output::output_kind(&out.to_string_lossy())
+            == Some(crate::output::OutputKind::Plot);
         let mut once = self.cuts.clone();
         if let Some(origin) = cut.origin {
             move_to_origin(&mut once, origin);

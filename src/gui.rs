@@ -368,7 +368,11 @@ impl App {
                         }
                     }
                     if let Some(layer) = &self.win.layer {
-                        for note in layer.reader_notes.iter().take(20) {
+                        // every part that was left out is named, also when "write anyway" is ticked
+                        for note in &layer.notes {
+                            ui.colored_label(DANGER, note.as_str());
+                        }
+                        for note in &layer.reader_notes {
                             ui.colored_label(DANGER, note.as_str());
                         }
                         for note in &layer.approximated {
@@ -727,6 +731,13 @@ impl eframe::App for App {
             if self.win.open(p) {
                 self.fit_pending = true;
             }
+            if dropped.len() > 1 {
+                let left = (dropped.len() - 1).to_string();
+                self.win.notices.push(fill(
+                    Msg::DroppedIgnored.tr(self.win.lang),
+                    &[left.as_str()],
+                ));
+            }
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::O)) {
             self.open_dialog();
@@ -925,7 +936,11 @@ fn save_shot_png(image: &egui::ColorImage, path: &Path, replace: bool) -> Result
 
 /// Opens the window at the size asked, shows the files, saves the picture as the request says and closes by itself. The window keeps no settings. The answer is the reason when the
 /// picture could not be written.
-pub fn run_shot(files: Vec<PathBuf>, lang: Lang, request: ShotRequest) -> Result<(), String> {
+pub fn run_shot(
+    files: Vec<PathBuf>,
+    asked: Option<Lang>,
+    request: ShotRequest,
+) -> Result<(), String> {
     if !request.replace && request.output.exists() {
         return Err(format!(
             "{} exists; give --replace to write over it",
@@ -965,7 +980,11 @@ pub fn run_shot(files: Vec<PathBuf>, lang: Lang, request: ShotRequest) -> Result
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
             apply_theme(&cc.egui_ctx, theme);
-            let mut app = App::new(lang, files);
+            let mut app = App::new(asked.unwrap_or_else(Lang::from_env), files);
+            // --lang wins over the settings file among the files
+            if let Some(lang) = asked {
+                app.win.lang = lang;
+            }
             app.shot = Some(ShotState {
                 request,
                 frame: 0,

@@ -39,7 +39,7 @@ fn a_rectangle_enters_from_inside_and_leaves_into_it() {
     let g = gcode_with_leads(&[rectangle()], 600.0, 1000, 0.0, 0.3, 0.3).unwrap();
     assert_eq!(
         g,
-        "G21\nG90\nF600\nG0 X0.788 Y0.288\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.788 Y0.288\nM5\nM2\n"
+        "G21\nG90\nF600\nM5\nG0 X0.788 Y0.288\nM3 S1000\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.788 Y0.288\nM5\nM2\n"
     );
 }
 
@@ -49,13 +49,13 @@ fn the_laser_is_switched_on_at_the_start_of_the_lead_in_and_waits_there() {
     let g = gcode_with_leads(&[rectangle()], 600.0, 1000, 0.2, 0.5, 0.0).unwrap();
     assert_eq!(
         g,
-        "G21\nG90\nF600\nG0 X0.646 Y0.146\nM3 S1000\nG4 P0.2\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nM5\nM2\n"
+        "G21\nG90\nF600\nM5\nG0 X0.646 Y0.146\nM3 S1000\nG4 P0.2\nG1 X1 Y0.5\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nM5\nM2\n"
     );
     // only a lead-out of 0.25: the head goes to the first point as before
     let g = gcode_with_leads(&[rectangle()], 600.0, 1000, 0.0, 0.0, 0.25).unwrap();
     assert_eq!(
         g,
-        "G21\nG90\nF600\nG0 X1 Y0.5\nM3 S1000\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.823 Y0.323\nM5\nM2\n"
+        "G21\nG90\nF600\nM5\nG0 X1 Y0.5\nM3 S1000\nG1 X-1 Y0.5\nG1 X-1 Y-0.5\nG1 X1 Y-0.5\nG1 X1 Y0.5\nG1 X0.823 Y0.323\nM5\nM2\n"
     );
 }
 

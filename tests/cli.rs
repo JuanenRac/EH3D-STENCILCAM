@@ -384,10 +384,7 @@ fn local_server(
     use std::io::{Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap().to_string();
-    let reply = format!(
-        "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-        body.len()
-    );
+    let (status, body) = (status.to_string(), body.to_string());
     let handle = std::thread::spawn(move || {
         let mut heads = Vec::new();
         for _ in 0..n {
@@ -417,7 +414,16 @@ fn local_server(
                     }
                 }
             }
-            heads.push(String::from_utf8_lossy(&buf[..got]).to_string());
+            let request = String::from_utf8_lossy(&buf[..got]).to_string();
+            let data = sent_bytes(&request);
+            let body = body
+                .replace("@SHA@", &eh3d_parser_gcode::emit::sha256_hex(&data))
+                .replace("@SIZE@", &data.len().to_string());
+            let reply = format!(
+                "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            heads.push(request);
             let _ = s.write_all(reply.as_bytes());
         }
         heads
@@ -425,7 +431,34 @@ fn local_server(
     (address, handle)
 }
 
-const CREATED: &str = "{\"artifact_id\":\"a-7\",\"blob_sha256\":\"ab\",\"size\":9}";
+/// The answer of a server that keeps what it is sent: `local_server` puts the hash and the size of the bytes of each request in it.
+const CREATED: &str = "{\"artifact_id\":\"a-7\",\"blob_sha256\":\"@SHA@\",\"size\":@SIZE@}";
+
+/// The bytes of the `data_base64` of a request.
+fn sent_bytes(request: &str) -> Vec<u8> {
+    let text = request
+        .split_once("\"data_base64\":\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map_or("", |(data, _)| data);
+    let (mut bits, mut held, mut out) = (0u32, 0u32, Vec::new());
+    for c in text.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        bits = (bits << 6 | u32::from(v)) & 0xff_ffff;
+        held += 6;
+        if held >= 8 {
+            held -= 8;
+            out.push((bits >> held) as u8);
+        }
+    }
+    out
+}
 
 fn link_file(dir: &std::path::Path, address: &str) -> String {
     let cfg = dir.join("link.cfg");
@@ -606,6 +639,44 @@ fn a_refusal_of_the_server_is_told_after_the_file_was_written() {
         "{e}"
     );
     assert!(out.exists(), "the local file stays");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_refusal_of_the_server_follows_the_language_of_the_settings_file() {
+    let dir = scratch("refused_language");
+    let layer = dir.join("paste.gtp");
+    fs::write(&layer, TWO_PADS).unwrap();
+    let mut told = Vec::new();
+    for chosen in ["en", "es"] {
+        let out = dir.join(format!("{chosen}.nc"));
+        let (address, handle) = local_server(
+            1,
+            "422 Unprocessable Entity",
+            "{\"error\":\"bad_artifact\",\"detail\":\"name too long\"}",
+        );
+        let cfg = link_file(&dir, &address);
+        let text = fs::read_to_string(&cfg).unwrap();
+        fs::write(&cfg, format!("{text}language = {chosen}\n")).unwrap();
+        // the system speaks German: the setting wins over it
+        let run = std::process::Command::new(env!("CARGO_BIN_EXE_eh3d-stencilcam"))
+            .args(["convert", layer.to_str().unwrap(), out.to_str().unwrap()])
+            .args(["--thickness", "0.1", "--config", &cfg, "--to-server"])
+            .env("LC_ALL", "de_DE.UTF-8")
+            .output()
+            .expect("the program runs");
+        handle.join().unwrap();
+        assert_eq!(run.status.code(), Some(1));
+        let e = String::from_utf8_lossy(&run.stderr).into_owned();
+        let line = e
+            .lines()
+            .find(|l| l.contains("not kept on the server"))
+            .unwrap_or_else(|| panic!("{e}"));
+        let said = line.split("not kept on the server: ").nth(1).unwrap();
+        told.push(said.to_string());
+    }
+    assert_ne!(told[0], told[1], "{told:?}");
+    assert!(told.iter().all(|t| t.contains("name too long")), "{told:?}");
     let _ = fs::remove_dir_all(&dir);
 }
 

@@ -8,6 +8,8 @@
 
 use eh3d_parser_gcode::{interpret, parse, Dialect, Motion, Severity};
 use eh3d_stencilcam::output::{gcode, gcode_with_wait};
+use eh3d_stencilcam::polygon::adjusted;
+use eh3d_stencilcam::profile::{Material, Profile};
 
 /// What the strict mode of the debugger would report for `text`.
 fn alerts(text: &str) -> Vec<String> {
@@ -145,5 +147,73 @@ fn a_name_with_characters_a_controller_obeys_does_not_reach_the_comments() {
             .all(|d| d.code != "realtime-character"),
         "{:?}",
         program.diagnostics
+    );
+}
+
+/// Whether `p` is inside the ring or on its edge, with the rounding of the G-code.
+fn inside(ring: &[(f64, f64)], p: (f64, f64)) -> bool {
+    let n = ring.len();
+    let mut odd = false;
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        if (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy) <= 0.002 {
+            return true;
+        }
+        if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / dy * dx {
+            odd = !odd;
+        }
+    }
+    odd
+}
+
+#[test]
+fn no_cut_of_an_l_shaped_pad_leaves_the_pad() {
+    let pad = vec![
+        (0.0, 0.0),
+        (3.0, 0.0),
+        (3.0, 0.5),
+        (0.5, 0.5),
+        (0.5, 3.0),
+        (0.0, 3.0),
+    ];
+    let profile = Profile::of(Material::Mylar);
+    let cut = adjusted(&pad, &profile).unwrap();
+    let program = gcode(&[cut], 600.0, 1000).unwrap();
+    let (mut at, mut on, mut cuts) = ((0.0, 0.0), false, 0);
+    for line in program.lines() {
+        on = (on || line.starts_with("M3")) && !line.starts_with("M5");
+        if !(line.starts_with("G0 ") || line.starts_with("G1 ")) {
+            continue;
+        }
+        let mut to = at;
+        for word in line.split(' ').skip(1) {
+            if let Some(v) = word.strip_prefix('X') {
+                to.0 = v.parse().unwrap();
+            }
+            if let Some(v) = word.strip_prefix('Y') {
+                to.1 = v.parse().unwrap();
+            }
+        }
+        if on {
+            cuts += 1;
+            for k in 0..=20 {
+                let f = f64::from(k) / 20.0;
+                let p = (at.0 + (to.0 - at.0) * f, at.1 + (to.1 - at.1) * f);
+                assert!(inside(&pad, p), "{line}: {p:?} is off the pad");
+            }
+        }
+        at = to;
+    }
+    assert!(cuts >= 4, "{program}");
+}
+
+#[test]
+fn the_laser_is_off_before_the_first_move() {
+    let program = gcode(&[square(1.0, 1.0, 1.0)], 600.0, 1000).unwrap();
+    assert!(
+        program.find("M5").unwrap() < program.find("G0").unwrap(),
+        "{program}"
     );
 }

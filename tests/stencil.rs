@@ -233,9 +233,10 @@ fn the_paths_are_walked_nearest_first() {
 fn the_gcode_turns_the_laser_off_to_travel() {
     let all = paths(&[rect(5.0, 5.0, 1.0, 1.0)], &profile()).unwrap();
     let g = gcode(&all, 600.0, 1000).unwrap();
-    assert!(g.starts_with("G21\nG90\nF600\nG0 X"));
+    assert!(g.starts_with("G21\nG90\nF600\nM5\nG0 X"));
     assert_eq!(g.matches("M3 S1000").count(), 1);
-    assert_eq!(g.matches("M5").count(), 1);
+    // one before the first move and one after the only contour
+    assert_eq!(g.matches("M5").count(), 2);
     assert!(g.ends_with("M5\nM2\n"));
     assert!(
         g.find("M3").unwrap() > g.find("G0").unwrap(),
@@ -577,7 +578,8 @@ fn the_gcode_has_one_laser_burst_per_path_and_never_cuts_with_the_laser_off() {
     let g = gcode(&all, 750.5, 800).unwrap();
     assert!(g.contains("F750.5\n"));
     assert_eq!(g.matches("M3 S800").count(), 3);
-    assert_eq!(g.matches("M5").count(), 3);
+    // one before the first move and one after each contour
+    assert_eq!(g.matches("M5").count(), 4);
     assert_eq!(g.matches("G0 X").count(), 3);
     let mut on = false;
     for line in g.lines() {
@@ -592,7 +594,8 @@ fn the_gcode_has_one_laser_burst_per_path_and_never_cuts_with_the_laser_off() {
         }
     }
     assert!(!on, "the laser is off at the end");
-    assert_eq!(gcode(&[], 600.0, 1000).unwrap(), "G21\nG90\nF600\nM2\n");
+    // with nothing to cut the laser is still switched off
+    assert_eq!(gcode(&[], 600.0, 1000).unwrap(), "G21\nG90\nF600\nM5\nM2\n");
 }
 
 #[test]

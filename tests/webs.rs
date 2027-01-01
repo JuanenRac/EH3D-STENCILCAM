@@ -203,7 +203,11 @@ fn the_summary_counts_the_forms_and_adds_the_paste() {
     ];
     let s = summary(&o, 0.1);
     assert_eq!((s.round, s.rectangle, s.obround), (1, 2, 1));
-    let want = std::f64::consts::PI / 4.0 * 0.1 + 2.0 * 0.1 + 1.0 * 0.1 + 2.0 * 0.1;
+    // the obround of 2 x 1 is a square of 1 x 1 and a circle of 1 mm
+    let want = std::f64::consts::PI / 4.0 * 0.1
+        + 2.0 * 0.1
+        + 1.0 * 0.1
+        + (1.0 + std::f64::consts::PI / 4.0) * 0.1;
     assert!((s.paste_ul - want).abs() < 1e-12, "{}", s.paste_ul);
     let none = summary(&[], 0.1);
     assert_eq!(

@@ -20,7 +20,7 @@ The CAM program of the suite for solder-paste stencils: it reads the pads flashe
 ## What it will not do
 
 * No decision about the limits of a laser machine, its interlocks or its emergency stop (see below).
-* An opening that follows a polygon or a track at an angle has sharp corners, and the web between it and another opening is not measured; with `polygon_openings = no` (or `--no-polygons`) a polygon is a note with its reason instead (see `NOT_YET.md`).
+* An opening that follows a polygon or a track at an angle has sharp corners (the web between it and another opening is measured); with `polygon_openings = no` (or `--no-polygons`) a polygon is a note with its reason instead (see `NOT_YET.md`).
 * No multi-pass cutting step by step for a steel sheet.
 * No claim that a stencil cut with this output prints well: the profiles are starting points and nothing has been cut.
 * No claim that anything was proven on a laser: the evidence of every capability is `simulator` or `host-test`.

@@ -13,6 +13,8 @@ use crate::polygon::{area_and_perimeter, bounds, Ring};
 pub const MAX_TOLERANCE_MM: f64 = 5.0;
 /// The default tolerance of the comparison, in mm.
 pub const DEFAULT_TOLERANCE_MM: f64 = 0.05;
+/// The default least part of the area of a pad that must be open, in percent.
+pub const DEFAULT_MIN_OPEN_PERCENT: f64 = 40.0;
 /// How many of each kind of difference are written one by one before the rest are counted.
 const MAX_LINES: usize = 20;
 
@@ -80,6 +82,11 @@ impl Compared {
     /// Whether the stencil has an opening for every pad and none that is out of place.
     pub fn same_places(&self) -> bool {
         self.missing.is_empty() && self.extra.is_empty() && self.outside.is_empty()
+    }
+
+    /// The pad that is opened the least, when that is under `percent` of its area: its number and the part that is open.
+    pub fn too_closed(&self, percent: f64) -> Option<(usize, f64)> {
+        self.smallest.filter(|(_, open)| *open < percent)
     }
 }
 

@@ -251,6 +251,19 @@
           }
         },
         {
+          "name": "reasons.rs",
+          "desc": {
+            "en": "the reasons of a refusal in the language of the window",
+            "es": "los motivos de una negativa en el idioma de la ventana",
+            "de": "die Gründe einer Ablehnung in der Sprache des Fensters",
+            "fr": "les motifs d'un refus dans la langue de la fenêtre",
+            "it": "i motivi di un rifiuto nella lingua della finestra",
+            "ja": "拒否の理由をウィンドウの言語で表示する",
+            "zh": "以窗口语言说明拒绝原因",
+            "pt": "os motivos de uma recusa no idioma da janela"
+          }
+        },
+        {
           "name": "server.rs",
           "desc": {
             "en": "the server mode: the result of the program kept on the EH3D server as an artifact",
@@ -671,6 +684,19 @@
             "ja": "EH3D_CORPUS が指す非公開のサンプルファイル集に対するリーダーのテスト",
             "zh": "用 EH3D_CORPUS 指定的私有样本文件集测试读取器",
             "pt": "testes dos leitores sobre uma coleção privada de ficheiros de amostra indicada por EH3D_CORPUS"
+          }
+        },
+        {
+          "name": "open_items.rs",
+          "desc": {
+            "en": "tests of refused outputs and values, counted notes, obround paste and barely open pads",
+            "es": "pruebas de salidas y valores rechazados, notas contadas, pasta ovalada y pads casi cerrados",
+            "de": "Tests abgelehnter Ausgaben und Werte, gezählter Hinweise, ovaler Paste und kaum offener Pads",
+            "fr": "tests des sorties et valeurs refusées, des notes comptées, de la pâte oblongue et des pastilles peu ouvertes",
+            "it": "test di uscite e valori rifiutati, note contate, pasta oblunga e pad quasi chiusi",
+            "ja": "拒否される出力と値、件数付きのメモ、長円のペースト量、ほとんど開いていないパッドのテスト",
+            "zh": "测试被拒绝的输出和数值、带数量的备注、长圆形锡膏量和几乎未开口的焊盘",
+            "pt": "testes de saídas e valores recusados, notas contadas, pasta oblonga e pads quase fechados"
           }
         },
         {

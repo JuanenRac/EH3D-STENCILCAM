@@ -127,7 +127,19 @@ pub fn shown(ring: &[Pt], p: &Profile) -> Result<Ring, String> {
 fn inset_ring(ring: &[Pt], p: &Profile, inward: f64) -> Result<Ring, String> {
     let (x0, y0, x1, y1) = bounds(ring);
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-    let f = 1.0 - p.shrink_percent / 100.0;
+    // Scaling about a point keeps the ring inside itself only when every side faces that point. For an L or a U the percentage becomes a
+    // distance moved inwards (the share of the mean half width), so that no arm leaves its pad.
+    let (f, inward) = if scales_inside(ring, (cx, cy)) {
+        (1.0 - p.shrink_percent / 100.0, inward)
+    } else {
+        let (area, perimeter) = area_and_perimeter(ring);
+        let step = if perimeter > 0.0 {
+            p.shrink_percent / 100.0 * 2.0 * area / perimeter
+        } else {
+            0.0
+        };
+        (1.0, inward + step)
+    };
     let scaled: Ring = ring
         .iter()
         .map(|q| (cx + (q.0 - cx) * f, cy + (q.1 - cy) * f))
@@ -148,6 +160,16 @@ fn inset_ring(ring: &[Pt], p: &Profile, inward: f64) -> Result<Ring, String> {
         scaled
     };
     Ok(line)
+}
+
+/// Whether `c` is on the inner side of every side of the ring, whichever way the ring turns.
+fn scales_inside(ring: &[Pt], c: Pt) -> bool {
+    let n = ring.len();
+    let turn = signed_area(ring).signum();
+    (0..n).all(|i| {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        turn * ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)) >= -1e-9
+    })
 }
 
 fn gone(x: f64, y: f64, why: &str) -> String {

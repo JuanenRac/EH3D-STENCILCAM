@@ -496,7 +496,10 @@ fn the_command_cuts_a_composed_layer_and_the_settings_file_says_how() {
     let (ok, written, err) = run(&[]);
     assert!(ok && written, "{err}");
     let (ok, written, err) = run(&["--config", cfg.to_str().unwrap()]);
-    assert!(!ok && !written && err.contains("incomplete"), "{err}");
+    assert!(
+        !ok && !written && err.contains("could not be cut out"),
+        "{err}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
