@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.8] - Openings that stay on their pads and safer outputs
+
 ### Before updating
 
 - **`compare` can now fail:** a pad with less than 40 % of its area open ends it with 1 (`compare_min_open_percent` in the settings file; 0 takes the minimum away).
